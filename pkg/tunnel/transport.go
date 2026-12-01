@@ -475,6 +475,12 @@ func (t *Transport) writeLocked(msg []byte) error {
 // Receive reads and decrypts data from the tunnel.
 // Uses an iterative loop instead of recursion to prevent stack overflow
 // from malicious peers sending unbounded control messages (e.g. ping floods).
+//
+// Receive returns ErrTunnelClosed after the peer's close notice and also when the connection
+// ends without one. The close notice carries no authentication, so Receive cannot tell a
+// finished stream from one cut short. A message that must arrive whole needs its own
+// authenticated end marker, as the frames of quantum-tunnel forward have. A record that fails a
+// check, or is not the next one in turn, ends the tunnel with that cause.
 func (t *Transport) Receive() ([]byte, error) {
 	return t.ReceiveInto(nil)
 }
@@ -582,6 +588,14 @@ func (t *Transport) handleAlert(msg []byte) ([]byte, error) {
 // records in order, so a refused one means tampering or a broken peer. Ending at the first one
 // also leaves an attacker one forgery attempt per tunnel.
 func (t *Transport) failRecord(err error) error {
+	t.closedMu.RLock()
+	closed := t.closed
+	t.closedMu.RUnlock()
+	if closed {
+		// A Close from this side raced the receive and took the cipher. That is the close, not a
+		// refused record, so it reports no protocol error.
+		return qerrors.ErrTunnelClosed
+	}
 	t.recordProtocolError(err)
 	t.abort()
 	return err

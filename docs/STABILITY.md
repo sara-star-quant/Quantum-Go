@@ -44,7 +44,7 @@ Every error below is an exported value of `pkg/tunnel` that you can match with `
 | `ErrServerKeyMismatch`, `ErrStaticAuthRequired` | The pinned server key did not match, or static authentication was required and not offered. |
 | `ErrUnsupportedVersion`, `ErrUnsupportedCipherSuite`, `ErrUnsupportedKEMSuite` | Negotiation found no common version or suite. |
 | `ErrInvalidPSK`, `ErrPSKMisconfigured`, `ErrStaticAuthMisconfigured` | A configuration error caught before any packet is sent. |
-| `ErrTunnelClosed` | The tunnel is closed, locally or by the peer's close notice. |
+| `ErrTunnelClosed` | The tunnel ended: locally, by the peer's close notice or by the connection ending. The close notice carries no authentication, so a cut stream and a finished one look the same. Frame a message that must arrive whole with an authenticated end marker. |
 | `ErrRekeyInProgress` | A rekey is already running. |
 | `ErrMessageTooLarge`, `ErrInvalidState` | A message was oversized, or arrived out of sequence. |
 | `ErrPoolClosed`, `ErrPoolTimeout`, `ErrPoolExhausted` | Pool conditions. |
