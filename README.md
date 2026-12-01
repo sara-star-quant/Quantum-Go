@@ -1,6 +1,6 @@
 # Quantum-Go
 
-**Quantum-Resistant Tunnel Encryption using Cascaded Hybrid KEM (CH-KEM)**
+**Post-Quantum Tunnel Encryption using Cascaded Hybrid KEM (CH-KEM)**
 
 [![Go Version](https://img.shields.io/badge/Go-1.26+-00ADD8?style=flat&logo=go)](https://go.dev)
 [![Go Reference](https://pkg.go.dev/badge/github.com/sara-star-quant/quantum-go.svg)](https://pkg.go.dev/github.com/sara-star-quant/quantum-go)
@@ -13,9 +13,9 @@
 [![FIPS build mode](https://img.shields.io/badge/FIPS%20build%20mode-not%20validated-orange)](docs/FIPS.md)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue)](LICENSE)
 
-**Post-quantum encryption for your Go network code. Keyed in one round trip. Familiar `Dial` and `Listen`.**
+**Post-quantum encryption for Go network code. A hybrid ML-KEM-1024 + X25519 handshake in one round trip, behind net-style `Dial` and `Listen`.**
 
-An attacker can record traffic today and decrypt it later with a quantum computer. Quantum-Go reduces that exposure for the traffic its tunnel protects. Its **hybrid ML-KEM-1024 + X25519** handshake is designed so that an attacker has to break both algorithms to read a session. A symbolic model checks this; the computational proof for the default combiner is open (see [SECURITY.md](SECURITY.md)). You keep your protocol and your sockets, and the library encrypts and authenticates the bytes.
+A quantum computer could decrypt recorded traffic later. Quantum-Go protects the sessions it carries against that, as long as ML-KEM holds. X25519 does not help against a quantum attacker. It covers a classical flaw in ML-KEM. You keep your protocol and your sockets. The library encrypts and integrity-protects the records. It authenticates the peer only with a pre-shared key or a pinned server key. A symbolic model checks the hybrid property. The computational proof for the default combiner is open (see [SECURITY.md](SECURITY.md)).
 
 ## Status
 
@@ -56,7 +56,7 @@ Cloud results come first because they cross a real network. [PERFORMANCE.md](doc
 
 **A good fit if you:**
 - run a TCP service you cannot change (a database, a broker, an HTTP or gRPC service) and want it behind a post-quantum tunnel. `quantum-tunnel forward` needs no code changes; try the [Docker Compose demo](examples/forward-demo/README.md) in about 10 minutes.
-- build a Go service, agent, relay or edge component and want quantum-resistant transport **without a VPN daemon, a kernel module or root**.
+- build a Go service, agent, relay or edge component and want post-quantum transport **without a VPN daemon, a kernel module or root**.
 - need a protocol you can hand to a reviewer, with a spec, symbolic models and test vectors.
 
 **Not a fit if you:**
@@ -118,7 +118,7 @@ FIPS mode: `go build -tags fips ./...`. More in the [Quick Start guide](docs/usa
 |----------|--------|
 | Post-quantum security | ML-KEM-1024 (NIST Category 5) |
 | Classical security | X25519 (128-bit) |
-| Hybrid property | Intended: secure if either algorithm holds. Symbolic model only (C-04); the computational proof is open (C-03, [claims register](docs/technical/CLAIMS.md)) |
+| Hybrid property | Intended: the key stays secret if either algorithm holds. Against a quantum computer only ML-KEM protects. Symbolic model only (C-04); the computational proof is open (C-03, [claims register](docs/technical/CLAIMS.md)) |
 | Endpoint authentication | Required: PSK, static-key server pinning or require-auth; explicit opt-out for tests |
 | Forward secrecy | Ephemeral keys per session and per rekey |
 | Session resumption | Removed in v0.0.26: it gave no speedup, so every connection does a full handshake |

@@ -16,7 +16,7 @@ import (
 func runBench(handshakes, datagramHandshakes int, throughputTest bool, sizeStr, durationStr, cipherSuite, chunkStr string, baseline bool) {
 	const bannerWidth = 59
 	fmt.Println("╔" + strings.Repeat("═", bannerWidth) + "╗")
-	fmt.Printf("║%-*s║\n", bannerWidth, "      Quantum-Resistant Tunnel Benchmark")
+	fmt.Printf("║%-*s║\n", bannerWidth, "      Post-Quantum Tunnel Benchmark")
 	fmt.Printf("║%-*s║\n", bannerWidth, "      CH-KEM: ML-KEM-1024 + X25519")
 	fmt.Println("╚" + strings.Repeat("═", bannerWidth) + "╝")
 	fmt.Println()

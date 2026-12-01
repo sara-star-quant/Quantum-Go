@@ -71,7 +71,7 @@ func main() {
 }
 
 func printUsage() {
-	fmt.Println(`quantum-tunnel - Quantum-Resistant Tunnel Demo & Benchmark Tool
+	fmt.Println(`quantum-tunnel - Post-Quantum Tunnel Demo & Benchmark Tool
 
 USAGE:
     quantum-tunnel <command> [options]
@@ -112,7 +112,7 @@ PROJECT:
     https://github.com/sara-star-quant/quantum-go
 
     Security: ML-KEM-1024 (NIST FIPS 203) + X25519 (RFC 7748)
-    Defense-in-depth: both algorithms feed the key (the either-one claim is argued, not proven)`)
+    Both algorithms feed the key (the either-one claim has no proof yet). Against a quantum computer only ML-KEM protects`)
 }
 
 func demoCommand() {
@@ -129,7 +129,7 @@ func demoCommand() {
 	fs.Usage = func() {
 		fmt.Println(`USAGE: quantum-tunnel demo [options]
 
-Run an interactive client/server demo of the quantum-resistant tunnel.
+Run an interactive client/server demo of the post-quantum tunnel.
 
 OPTIONS:`)
 		fs.PrintDefaults()

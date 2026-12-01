@@ -69,7 +69,7 @@ Quantum-Go implements a **Cascaded Hybrid KEM (CH-KEM)** providing:
 
 3. **Hybrid security guarantee**:
    - Intended property: the session key stays secret if **EITHER** algorithm holds. Checked in the symbolic model (`docs/formal/chkem_hybrid.pv`, claim C-04); the computational argument is a self-authored sketch (C-03, see the table below)
-   - Defense-in-depth against cryptanalytic breakthroughs
+   - Defense-in-depth against cryptanalytic breakthroughs in one algorithm. A quantum computer breaks X25519, so against one the protection rests on ML-KEM
    - Combined secret: SHAKE-256 over the domain string, then the length-prefixed `K_x`, `K_m` and transcript hash; the transcript also binds version and role
 
 4. **Authenticated encryption**:
@@ -89,7 +89,7 @@ Quantum-Go implements a **Cascaded Hybrid KEM (CH-KEM)** providing:
 | ML-KEM-1024 IND-CCA2 | By design, per FIPS 203 (C-01) | NIST's analysis of ML-KEM; not a result for this library |
 | X25519 | Diffie-Hellman, assumption-based (C-02) | RFC 7748; not a KEM, and no IND-CCA2 notion applies on its own |
 | IND-CCA2 of the CH-KEM-v1 combiner | Argued, not reviewed (C-03) | Self-authored reduction sketch, `docs/math/MATHEMATICAL_FOUNDATION.md` section 7.1; no published or machine-checked proof |
-| Post-Quantum Resistance   | Provided            | ML-KEM-1024 (NIST Category 5); the assurance is NIST's analysis, not a result for this library |
+| Post-Quantum Resistance   | Provided by ML-KEM alone | ML-KEM-1024 (NIST Category 5); X25519 adds nothing against a quantum computer; the assurance is NIST's analysis, not a result for this library |
 | Forward Secrecy           | Provided (C-05, symbolic model) | Ephemeral keys per session             |
 | Replay Protection         | Provided (C-11) | Sliding window (1024, multi-word); tested, not verified symbolically |
 | Endpoint Authentication   | Required (PSK or key) (C-06, C-07) | Static-key pinning (server) + PSK (mutual) |
@@ -231,7 +231,7 @@ The client advertises the identity label so the server selects the matching key,
    - Never reuse ephemeral session keys
 
 3. **Authentication layer**:
-   - Implement mutual authentication (X.509 certificates recommended)
+   - Add per-client identity outside the tunnel if you need it (mTLS-style certificates); the library has none
    - Bind identities to CH-KEM public keys
    - Use certificate transparency for public key distribution
    - Consider TOFU (Trust On First Use) for low-security contexts

@@ -1,9 +1,9 @@
 // Package tunnel is a post-quantum encrypted tunnel for Go over TCP and UDP.
 //
-// A hybrid ML-KEM-1024 and X25519 handshake (the Cascaded Hybrid KEM) keys the client
-// after one round trip, so the first byte of application data can follow the
-// handshake without a second wait. An attacker has to break both algorithms, so
-// traffic recorded today stays protected against a future quantum computer.
+// A hybrid ML-KEM-1024 and X25519 handshake (the Cascaded Hybrid KEM) completes in one
+// round trip, so the first byte of application data can follow the handshake without
+// a second wait. The key stays secret if either algorithm holds, but a quantum computer
+// breaks X25519, so against one the protection rests on ML-KEM.
 //
 // # Stream transport
 //

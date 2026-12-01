@@ -20,11 +20,11 @@
 
 ## 1. System Overview
 
-Quantum-Go is a quantum-resistant tunnel encryption library implementing the Cascaded Hybrid KEM (CH-KEM) protocol. It provides post-quantum security through ML-KEM-1024 while maintaining classical security guarantees through X25519.
+Quantum-Go is a post-quantum tunnel encryption library implementing the Cascaded Hybrid KEM (CH-KEM) protocol. It provides post-quantum security through ML-KEM-1024 while maintaining classical security guarantees through X25519.
 
 ### 1.1 Design Principles
 
-1. **Defense in Depth:** Multiple cryptographic layers ensure security if one is compromised
+1. **Defense in Depth:** The key stays secret if either of two key exchanges holds. Against a quantum computer only ML-KEM protects
 2. **Minimal Dependencies:** Uses Go standard library where possible
 3. **Constant-Time Operations:** Cryptographic operations avoid timing side-channels
 4. **Clear Abstractions:** Separate concerns between crypto, protocol, and transport layers

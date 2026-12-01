@@ -15,7 +15,7 @@
 //
 //  1. Quantum Resistance: ML-KEM-1024 resists attacks from quantum computers
 //  2. Classical Security: X25519 provides defense if ML-KEM is broken
-//  3. Defense in Depth: Both must fail for the system to be compromised
+//  3. Defense in Depth: the key stays secret if either holds (a quantum computer breaks X25519, so against one only ML-KEM protects)
 //
 // # Mathematical Construction
 //

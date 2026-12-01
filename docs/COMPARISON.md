@@ -16,7 +16,7 @@ Quantum-Go is a **library**: you embed it in a Go program to encrypt a `net.Conn
 ## What you get with Quantum-Go
 
 - **A post-quantum handshake in one round trip.** The client can send data after 1 RTT on both transports. Measured: 21 ms on a 20 ms link, 101 ms on a 100 ms link.
-- **Hybrid security.** ML-KEM-1024 (NIST security level 5) combined with X25519, designed so that an attacker has to break both (symbolic model; no computational proof for the default combiner yet). The goal is that traffic recorded today stays confidential against a future quantum computer.
+- **Hybrid security.** ML-KEM-1024 (NIST security level 5) combined with X25519, designed so that the key stays secret if either holds (symbolic model; no computational proof for the default combiner yet). Against a quantum computer only ML-KEM protects, so the goal of keeping recorded traffic confidential rests on ML-KEM.
 - **Two transports from one API.** Stream (TCP) and a connectionless datagram (UDP) transport with a fragmented handshake, retransmission, reliable rekey, anti-DoS cookies and roaming across IP or port changes.
 - **Throughput.** Record size, per-core crypto and syscall cost set the rate ([PERFORMANCE.md](PERFORMANCE.md#throughput-by-record-size-and-cost-against-plain-tcp)).
   - Stream, one tunnel, laptop loopback: about 20 Gbps at 60 KB records and 9.6 Gbps at 8 KB.

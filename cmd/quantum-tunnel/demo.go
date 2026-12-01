@@ -37,7 +37,7 @@ func runDemo(mode, addr, message string, verbose bool, obsAddr, logLevel, logFor
 func runDemoServer(addr string, verbose bool, obsAddr string, collector *metrics.Collector, observerFactory tunnel.ObserverFactory, logger *metrics.Logger) {
 	const bannerWidth = 59
 	fmt.Println("╔" + strings.Repeat("═", bannerWidth) + "╗")
-	fmt.Printf("║%-*s║\n", bannerWidth, "      Quantum-Resistant Tunnel Demo Server")
+	fmt.Printf("║%-*s║\n", bannerWidth, "      Post-Quantum Tunnel Demo Server")
 	fmt.Printf("║%-*s║\n", bannerWidth, "      CH-KEM: ML-KEM-1024 + X25519")
 	fmt.Println("╚" + strings.Repeat("═", bannerWidth) + "╝")
 	fmt.Println()
@@ -46,7 +46,7 @@ func runDemoServer(addr string, verbose bool, obsAddr string, collector *metrics
 		fmt.Println("Security Properties:")
 		fmt.Println("  • Post-Quantum: ML-KEM-1024 (NIST Category 5)")
 		fmt.Println("  • Classical: X25519 (128-bit)")
-		fmt.Println("  • Hybrid: both algorithms protect the key (the either-one claim is argued, not proven)")
+		fmt.Println("  • Hybrid: both algorithms feed the key; against a quantum computer only ML-KEM protects")
 		fmt.Println("  • Encryption: AES-256-GCM")
 		fmt.Println()
 	}
@@ -165,7 +165,7 @@ func handleConnection(conn *tunnel.Tunnel, connNum int, verbose bool) {
 func runDemoClient(addr, message string, verbose bool, observerFactory tunnel.ObserverFactory) {
 	const bannerWidth = 59
 	fmt.Println("╔" + strings.Repeat("═", bannerWidth) + "╗")
-	fmt.Printf("║%-*s║\n", bannerWidth, "      Quantum-Resistant Tunnel Demo Client")
+	fmt.Printf("║%-*s║\n", bannerWidth, "      Post-Quantum Tunnel Demo Client")
 	fmt.Printf("║%-*s║\n", bannerWidth, "      CH-KEM: ML-KEM-1024 + X25519")
 	fmt.Println("╚" + strings.Repeat("═", bannerWidth) + "╝")
 	fmt.Println()

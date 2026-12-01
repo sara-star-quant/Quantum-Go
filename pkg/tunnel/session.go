@@ -2,7 +2,7 @@
 // and encrypted data transport.
 //
 // The tunnel provides:
-//   - Quantum-resistant key exchange using CH-KEM
+//   - Post-quantum key exchange using CH-KEM
 //   - Authenticated encryption using AES-256-GCM or ChaCha20-Poly1305
 //   - Forward secrecy through ephemeral keys
 //   - Automatic rekeying to limit key exposure
