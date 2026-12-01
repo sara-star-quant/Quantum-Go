@@ -404,8 +404,14 @@ func startForwardClient(listen, connect string, cfg tunnel.TransportConfig, lim 
 // upload with a silent upstream, or a long download with a silent client, stays open.
 func pipe(conn net.Conn, t *tunnel.Tunnel, idle time.Duration) (sent, recv int64) {
 	var once sync.Once
+	var halves atomic.Int32
 	abort := func() {
 		once.Do(func() {
+			// Both EOF frames seen is a finished stream. Any other end has cut it short, and
+			// a reset tells the app so; a clean close would read as a complete message.
+			if tc, ok := conn.(*net.TCPConn); ok && halves.Load() < 2 {
+				_ = tc.SetLinger(0)
+			}
 			_ = conn.Close()
 			_ = t.Close()
 		})
@@ -435,7 +441,6 @@ func pipe(conn net.Conn, t *tunnel.Tunnel, idle time.Duration) (sent, recv int64
 
 	// Both directions end with an EOF frame. The tunnel keeps being read after the peer's EOF
 	// so rekeys and the close alert still get processed; the pair ends when both EOFs are done.
-	var halves atomic.Int32
 	halfDone := func() {
 		if halves.Add(1) == 2 {
 			abort()
