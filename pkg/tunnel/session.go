@@ -157,6 +157,10 @@ type Session struct {
 	// no longer tracks this). Mirrors the datagram epoch startSeq.
 	sendEpochStartSeq atomic.Uint64
 
+	// sendEpochStartBytes is BytesSent at the same moment, so the byte limit applies to
+	// one key while BytesSent keeps the session total.
+	sendEpochStartBytes atomic.Int64
+
 	// Replay protection window
 	replayWindow *ReplayWindow
 
@@ -363,12 +367,19 @@ func (s *Session) InitializeKeys(masterSecret []byte, cipherSuite constants.Ciph
 		s.sendNoncePrefix = responderPrefix
 		s.recvNoncePrefix = initiatorPrefix
 	}
-	s.sendEpochStartSeq.Store(s.sendSeq.Load())
+	s.startSendKeyEpoch()
 
 	s.EstablishedAt = time.Now()
 	s.SetState(SessionStateEstablished)
 
 	return nil
+}
+
+// startSendKeyEpoch restarts the per-key wear counts. Call it, holding s.mu, wherever a
+// new stream send key takes over.
+func (s *Session) startSendKeyEpoch() {
+	s.sendEpochStartSeq.Store(s.sendSeq.Load())
+	s.sendEpochStartBytes.Store(s.BytesSent.Load())
 }
 
 // Encrypt encrypts data for sending.
@@ -611,13 +622,8 @@ func (s *Session) NeedsRekey() bool {
 		return true
 	}
 
-	// Check byte limit
-	if s.BytesSent.Load() >= constants.MaxBytesBeforeRekey {
-		return true
-	}
-
-	// Check packet limit
-	if s.PacketsSent.Load() >= constants.MaxPacketsBeforeRekey {
+	// Check byte limit, per key like the record count above
+	if s.BytesSent.Load()-s.sendEpochStartBytes.Load() >= constants.MaxBytesBeforeRekey {
 		return true
 	}
 
@@ -667,7 +673,7 @@ func (s *Session) Rekey(newMasterSecret []byte) error {
 	// Atomically swap ciphers
 	s.sendCipher = newSendCipher
 	s.recvCipher = newRecvCipher
-	s.sendEpochStartSeq.Store(s.sendSeq.Load())
+	s.startSendKeyEpoch()
 
 	// Update master secret
 	crypto.Zeroize(s.masterSecret)
@@ -978,7 +984,7 @@ func (s *Session) ProcessRekeyResponse(ciphertextBytes []byte) error {
 	// application data must use the new key. The receive cipher is kept pending and
 	// switched lazily via trial decryption once the responder's new-key traffic arrives.
 	s.sendCipher = newSendCipher
-	s.sendEpochStartSeq.Store(s.sendSeq.Load())
+	s.startSendKeyEpoch()
 	s.pendingRecvCipher = newRecvCipher
 	s.pendingRekeySecret = newSecret
 	committed = true
@@ -1053,7 +1059,7 @@ func (s *Session) ActivatePendingKeys() {
 	if s.pendingSendCipher != nil {
 		s.sendCipher = s.pendingSendCipher
 		s.pendingSendCipher = nil
-		s.sendEpochStartSeq.Store(s.sendSeq.Load())
+		s.startSendKeyEpoch()
 	}
 	// Safe to reset: the receive cipher was just replaced, so old-key records no longer
 	// authenticate and cannot be replayed (unlike the lazy trial-decryption path, which keeps
@@ -1081,7 +1087,7 @@ func (s *Session) ActivateRekeySend() {
 	if s.pendingSendCipher != nil {
 		s.sendCipher = s.pendingSendCipher
 		s.pendingSendCipher = nil
-		s.sendEpochStartSeq.Store(s.sendSeq.Load())
+		s.startSendKeyEpoch()
 	}
 
 	// Send direction has switched to the new key, so the rekey handshake is complete

@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Up to 0.0.37 a stream tunnel stayed open after a refused record and delivered the records that followed, although the threat model said it ended. It counted no forgeries.
+- Up to 0.0.37, once a stream session had sent 64 GiB or 2^28 records in total, every later `Send` found a rekey due, so the initiator kept rekeying for the rest of the session. Both limits now count per key. `Stats` still reports session totals.
 - A stream rekey record takes its sequence number under the write lock. A large concurrent `SendBatch` could overtake it and push it out of the peer's replay window.
 
 ### CI

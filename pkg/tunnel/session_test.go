@@ -26,12 +26,12 @@ func TestSessionNeedsRekeyEdgeCases(t *testing.T) {
 		t.Error("freshly established session shouldn't need rekey")
 	}
 
-	// Mock high packet count
-	session.PacketsSent.Store(constants.MaxPacketsBeforeRekey + 1)
+	// Mock high record count under the current key
+	session.sendSeq.Store(constants.MaxPacketsBeforeRekey)
 	if !session.NeedsRekey() {
 		t.Error("session should need rekey after high packet count")
 	}
-	session.PacketsSent.Store(0)
+	session.sendSeq.Store(0)
 
 	// Mock high byte count
 	session.BytesSent.Store(constants.MaxBytesBeforeRekey + 1)
