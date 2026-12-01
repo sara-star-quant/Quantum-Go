@@ -65,7 +65,7 @@ needs no wire change.
   `seq` is globally monotonic and never reset across a rekey, so per-`(key,nonce)`
   uniqueness holds trivially (the epoch rotates the key well before any 2⁶⁴ wrap),
   one replay window covers the whole session, and we save 12 bytes/packet versus
-  the stream path. This also realizes session-bound nonces (ROADMAP #2).
+  the stream path. This also realizes session-bound nonces ([ROADMAP_HISTORY.md](ROADMAP_HISTORY.md), item 2).
 
 - **Demux by random connection index, not source address.** A session survives
   NAT rebind/roaming, one address can host many sessions, and indices resist
