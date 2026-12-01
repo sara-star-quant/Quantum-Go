@@ -19,6 +19,7 @@ import (
 	"net"
 	"runtime"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/sara-star-quant/quantum-go/internal/constants"
@@ -50,6 +51,10 @@ type Transport struct {
 	// a field is heap memory already, where a local array would escape to the heap on
 	// every record.
 	nonceScratch [constants.AESNonceSize]byte
+
+	// rekeyKick is set while a rekey started from the receive path is being sent, so a burst
+	// of records starts one rekey and not one per record.
+	rekeyKick atomic.Bool
 
 	// Timeouts
 	readTimeout  time.Duration
@@ -494,6 +499,7 @@ func (t *Transport) ReceiveInto(dst []byte) ([]byte, error) {
 			if err != nil {
 				return dst, t.failRecord(err)
 			}
+			t.rekeyIfDueOnReceive()
 			return data, nil
 		case protocol.MessageTypePing:
 			if err := t.sendPong(); err != nil {
@@ -835,6 +841,22 @@ func (t *Transport) sealAndWriteRekey(innerPayload []byte) error {
 		return err
 	}
 	return t.writeLocked(msg)
+}
+
+// rekeyIfDueOnReceive starts a rekey from the receive path. The peer's key wears with what the
+// peer sends, and a flow that goes one way never reaches the check in Send. The rekey runs in
+// its own goroutine so reading never waits on a write.
+func (t *Transport) rekeyIfDueOnReceive() {
+	if t.session.Role != RoleInitiator || !t.session.NeedsRekey() || t.session.IsRekeyInProgress() {
+		return
+	}
+	if !t.rekeyKick.CompareAndSwap(false, true) {
+		return
+	}
+	go func() {
+		defer t.rekeyKick.Store(false)
+		_ = t.CheckAndRekey() // a failure closes the session, as on the send path
+	}()
 }
 
 // CheckAndRekey checks if rekey is needed and initiates it if so.

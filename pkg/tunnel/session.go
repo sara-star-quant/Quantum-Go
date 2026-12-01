@@ -161,6 +161,12 @@ type Session struct {
 	// one key while BytesSent keeps the session total.
 	sendEpochStartBytes atomic.Int64
 
+	// recvEpochStartBytes and recvEpochStartPackets are the receive totals when the current
+	// receive key took over. The peer's key wears with what it sends, and the initiator, which
+	// starts every rekey, sees that only as received traffic.
+	recvEpochStartBytes   atomic.Int64
+	recvEpochStartPackets atomic.Int64
+
 	// Replay protection window
 	replayWindow *ReplayWindow
 
@@ -368,6 +374,7 @@ func (s *Session) InitializeKeys(masterSecret []byte, cipherSuite constants.Ciph
 		s.recvNoncePrefix = initiatorPrefix
 	}
 	s.startSendKeyEpoch()
+	s.startRecvKeyEpoch()
 
 	s.EstablishedAt = time.Now()
 	s.SetState(SessionStateEstablished)
@@ -380,6 +387,13 @@ func (s *Session) InitializeKeys(masterSecret []byte, cipherSuite constants.Ciph
 func (s *Session) startSendKeyEpoch() {
 	s.sendEpochStartSeq.Store(s.sendSeq.Load())
 	s.sendEpochStartBytes.Store(s.BytesSent.Load())
+}
+
+// startRecvKeyEpoch restarts the count of what the peer's current key has sealed. Call it
+// wherever a new stream receive key takes over.
+func (s *Session) startRecvKeyEpoch() {
+	s.recvEpochStartBytes.Store(s.BytesReceived.Load())
+	s.recvEpochStartPackets.Store(s.PacketsRecv.Load())
 }
 
 // Encrypt encrypts data for sending.
@@ -627,6 +641,13 @@ func (s *Session) NeedsRekey() bool {
 		return true
 	}
 
+	// The peer's key wears with what the peer sends. Only the initiator starts a rekey, so it
+	// counts received traffic against the same limits.
+	if s.BytesReceived.Load()-s.recvEpochStartBytes.Load() >= constants.MaxBytesBeforeRekey ||
+		s.PacketsRecv.Load()-s.recvEpochStartPackets.Load() >= datagramRekeyHighWater {
+		return true
+	}
+
 	// Check time limit
 	if time.Since(s.EstablishedAt).Seconds() >= float64(constants.MaxSessionDurationSeconds) {
 		return true
@@ -674,6 +695,7 @@ func (s *Session) Rekey(newMasterSecret []byte) error {
 	s.sendCipher = newSendCipher
 	s.recvCipher = newRecvCipher
 	s.startSendKeyEpoch()
+	s.startRecvKeyEpoch()
 
 	// Update master secret
 	crypto.Zeroize(s.masterSecret)
@@ -1037,6 +1059,7 @@ func (s *Session) promotePendingRecvCipher() {
 	}
 	s.recvCipher = s.pendingRecvCipher
 	s.pendingRecvCipher = nil
+	s.startRecvKeyEpoch()
 }
 
 // ActivatePendingKeys activates both pending rekey ciphers and finalizes rekey state in
@@ -1055,6 +1078,7 @@ func (s *Session) ActivatePendingKeys() {
 	if s.pendingRecvCipher != nil {
 		s.recvCipher = s.pendingRecvCipher
 		s.pendingRecvCipher = nil
+		s.startRecvKeyEpoch()
 	}
 	if s.pendingSendCipher != nil {
 		s.sendCipher = s.pendingSendCipher

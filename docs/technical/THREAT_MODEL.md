@@ -348,7 +348,7 @@ func (s *Session) Close() {
 }
 ```
 
-Keys rotate by a rekey that the initiator starts before a key reaches its wear limit (2^28 packets or 2^36 bytes; the limits are tested against the AES-GCM confidentiality bound, claim C-22).
+Keys rotate by a rekey that the initiator starts before a key reaches its wear limit (2^28 packets or 2^36 bytes; the limits are tested against the AES-GCM confidentiality bound, claim C-22). On the stream transport the initiator counts both directions. On the datagram transport it counts only its own sends, so a one-way flow from the responder is not rotated until that is fixed.
 
 ### 7.3 Protocol Mitigations
 

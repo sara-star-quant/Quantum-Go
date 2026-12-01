@@ -26,7 +26,7 @@ Pre-1.0 and unaudited. This page says which parts of Quantum-Go change only with
 | Record and handshake message size | 65,536 bytes (a UDP payload tops out at 65,507) | constants |
 | Session id and PSK identity | at most 255 bytes each | wire spec |
 | Replay window | 1,024 records, stream and datagram | constants |
-| Rekey | after 1 hour, 64 GiB or 2^28 packets, checked when traffic flows (an idle session does not rekey) | constants |
+| Rekey | per key, after 1 hour, 64 GiB or 2^28 packets, checked when traffic flows (an idle session does not rekey). Stream: either direction can trigger it. Datagram: only the initiator's sends | constants |
 | Datagram size | 1,200 byte MTU, 14 byte header plus the AEAD tag per record | constants |
 | Datagram handshake | messages up to 4,096 bytes; 4 concurrent reassemblies per source, 10 s timeout; retransmit from 500 ms up to 8 s, at most 8 retries | constants |
 | Datagram half-open sessions | 256 per core, floor 1,024, ceiling 8,192 | `WithMaxHalfOpen` |
