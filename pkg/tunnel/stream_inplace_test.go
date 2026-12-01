@@ -136,16 +136,14 @@ func TestStreamReceiveAllocations(t *testing.T) {
 	}
 	tx, rx := inplaceSessionPair(t)
 	codec := protocol.NewCodec()
-	frame, _, _ := tx.encryptFrameTo(nil, make([]byte, 1400), nil)
 	tr := &Transport{session: rx, codec: codec}
-	// Replay protection rejects a repeated sequence number, so measure one fresh
-	// frame per run.
+	// Replay protection rejects a repeated sequence number and the receiver requires each
+	// number in turn, so measure one fresh frame per run, starting at number 0.
 	frames := make([][]byte, 0, 8192)
 	for i := 0; i < 8192; i++ {
 		f, _, _ := tx.encryptFrameTo(nil, make([]byte, 1400), nil)
 		frames = append(frames, f)
 	}
-	_ = frame
 	i := 0
 	if got := quietAllocs(1, func() {
 		_, _ = tr.handleData(frames[i])
@@ -189,6 +187,11 @@ func TestObserverAddsNoAllocationsToTheStreamDataPath(t *testing.T) {
 		t.Fatalf("send with an observer allocates %v times per record, want 0", got)
 	}
 
+	// The sends above used numbers on tx. Use a fresh pair so the frames start at number 0, which
+	// is the next one the receiver requires.
+	tx, rx = inplaceSessionPair(t)
+	tx.SetObserver(quietObserver{})
+	rx.SetObserver(quietObserver{})
 	frames := make([][]byte, 0, 8192)
 	for i := 0; i < 8192; i++ {
 		f, _, err := tx.encryptFrameTo(nil, payload, nil)

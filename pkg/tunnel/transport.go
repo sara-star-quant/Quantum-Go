@@ -56,6 +56,11 @@ type Transport struct {
 	// of records starts one rekey and not one per record.
 	rekeyKick atomic.Bool
 
+	// recvNext is the sequence number the next record must carry. A stream is ordered, and the
+	// sender numbers every record in turn, so a record with any other number was deleted,
+	// reordered or replayed. Owned by the lone receive goroutine.
+	recvNext uint64
+
 	// Timeouts
 	readTimeout  time.Duration
 	writeTimeout time.Duration
@@ -618,8 +623,21 @@ func (t *Transport) handleDataTo(dst, msg []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := t.acceptRecordSeq(seq); err != nil {
+		return nil, err
+	}
 
 	return plaintext, nil
+}
+
+// acceptRecordSeq requires an authenticated record to carry the next sequence number. The check
+// follows authentication, so a forged record cannot move the counter.
+func (t *Transport) acceptRecordSeq(seq uint64) error {
+	if seq != t.recvNext {
+		return fmt.Errorf("%w: expected record %d, got %d", qerrors.ErrInvalidMessage, t.recvNext, seq)
+	}
+	t.recvNext++
+	return nil
 }
 
 // SendPing sends a keepalive ping.
@@ -719,6 +737,9 @@ func (t *Transport) handleRekey(msg []byte) error {
 	// Decrypt inner payload using current session keys
 	plaintext, err := t.session.Decrypt(ciphertext, seq)
 	if err != nil {
+		return err
+	}
+	if err := t.acceptRecordSeq(seq); err != nil {
 		return err
 	}
 

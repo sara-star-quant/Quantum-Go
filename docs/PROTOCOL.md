@@ -303,11 +303,13 @@ where `seq` is the 64-bit big-endian record sequence number (global and monotoni
 `nonce = nonce_prefix(4) || seq(8)`; the prefix derives from the master secret (Section 5.4) and is never
 transmitted, so the receiver reconstructs the nonce from the on-wire `seq` and its own derived prefix. The
 AAD is the 8-byte big-endian `seq`. The sequence number therefore both names the nonce and is
-authenticated, so a record cannot be reordered into a different nonce.
+authenticated, so a record cannot be given a different number.
 
 Replay protection: the receiver tracks a 1024-bit sliding window over `seq`; a sequence below the window
 (too old) or already seen is rejected. The window persists across a rekey (the trial-decrypt cipher
 promotion of Section 8 does not reset it), so a replay of a rekey-boundary record fails.
+
+Order: the receiver requires each record, rekey records included, to carry the number after the previous one, starting at 0. The check follows authentication, so a forged record cannot move the counter. A record with any other number ends the tunnel, so the receiver detects a deleted or reordered record. It does not detect dropped last records followed by a close: the close notice carries no authentication. A message that must arrive whole needs an authenticated end marker, as the forward mode frames have.
 
 Key wear: an epoch's key seals at most `MaxPacketsBeforeRekey` (2^28) records. The implementation starts a
 rekey well before that; reaching the cap aborts rather than overrunning the key's safe usage.

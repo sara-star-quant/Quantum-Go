@@ -413,6 +413,7 @@ func (s *Session) Encrypt(plaintext []byte) ([]byte, uint64, error) {
 	ciphertext, err := cipher.SealWithNonce(nonce[:], plaintext, aad)
 	if err != nil {
 		s.reportEncrypt(timer, len(plaintext), err)
+		s.releaseSeq(seq)
 		return nil, 0, err
 	}
 	s.sealDone(timer, len(plaintext))
@@ -448,6 +449,7 @@ func (s *Session) encryptFrameTo(dst, plaintext, nonce []byte) ([]byte, uint64, 
 	out, err := cipher.SealWithNonceTo(dst, nonce, plaintext, aad)
 	if err != nil {
 		s.reportEncrypt(timer, len(plaintext), err)
+		s.releaseSeq(seq)
 		return dst[:start], 0, err
 	}
 	s.sealDone(timer, len(plaintext))
@@ -479,6 +481,7 @@ func (s *Session) sealPrep(n int) (seq uint64, cipher *crypto.AEAD, prefix []byt
 			s.observer.OnProtocolError(qerrors.ErrInvalidState)
 		}
 		s.reportEncrypt(timer, n, qerrors.ErrInvalidState)
+		s.releaseSeq(seq)
 		return 0, nil, nil, opTimer{}, qerrors.ErrInvalidState
 	}
 
@@ -490,9 +493,18 @@ func (s *Session) sealPrep(n int) (seq uint64, cipher *crypto.AEAD, prefix []byt
 	// concurrent rekey advanced sendEpochStartSeq (seq < startSeq, so per-epoch count 0).
 	if seq >= startSeq && seq-startSeq >= constants.MaxPacketsBeforeRekey {
 		s.reportEncrypt(timer, n, qerrors.ErrNonceExhausted)
+		s.releaseSeq(seq)
 		return 0, nil, nil, opTimer{}, qerrors.ErrNonceExhausted
 	}
 	return seq, cipher, prefix, timer, nil
+}
+
+// releaseSeq gives back a sequence number whose record was never sealed. The receiver requires
+// every number in turn, so one that nothing carries would end a healthy tunnel. The transport
+// seals under its write lock, so the number is still the last one taken; a caller that seals
+// concurrently without that lock can lose the race and leave a gap, which the receiver refuses.
+func (s *Session) releaseSeq(seq uint64) {
+	s.sendSeq.CompareAndSwap(seq+1, seq)
 }
 
 // sealDone finishes the accounting for a record that was sealed.

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased][]
 
+### Upgrade notes
+
+- A stream receiver ends the tunnel at the first record that is not the next one in turn. Affected: a peer that skips or repeats sequence numbers. This library's own sender never does, so there is nothing to do.
+
+### Security
+
+- GHSA-5w2q-7gcg-c7xp: up to 0.0.38 a stream receiver accepted deleted and reordered records, as long as their numbers stayed inside the 1,024-record replay window. Fixed in 0.0.39. A cut after the last records still goes undetected, so frame a message that must arrive whole with an authenticated end marker.
+
 ## [0.0.38][] - 2026-12-01
 
 **Theme:** A flow that goes one way now rotates its keys. Until now the initiator counted only its own sends, so a server that streamed to a client kept one key past the byte, record and time limits and stopped sending at 2^28 records. This release fixes both transports. A stream also closes on the first record it refuses. `quantum-tunnel forward` resets the app's connection when a tunnel is cut short. The docs now say that against a quantum computer only ML-KEM protects. No advisory applies: nothing in this range is a remote crash or a key exposure. Two behaviors change, listed first.

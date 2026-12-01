@@ -92,6 +92,7 @@ Quantum-Go implements a **Cascaded Hybrid KEM (CH-KEM)** providing:
 | Post-Quantum Resistance   | Provided by ML-KEM alone | ML-KEM-1024 (NIST Category 5); X25519 adds nothing against a quantum computer; the assurance is NIST's analysis, not a result for this library |
 | Forward Secrecy           | Provided (C-05, symbolic model) | Ephemeral keys per session             |
 | Replay Protection         | Provided (C-11) | Sliding window (1024, multi-word); tested, not verified symbolically |
+| Record Order (stream)     | Provided (C-23) | Each record must carry the next sequence number; tested. A cut after the last record goes undetected |
 | Endpoint Authentication   | Required (PSK or key) (C-06, C-07) | Static-key pinning (server) + PSK (mutual) |
 | Nonce-Misuse Resistance   | Partial/Conditional | Session-bound derived nonce (prefix \|\| seq), not transmitted |
 | Side-Channel Resistance   | Partial/Conditional (C-16: constant time not claimed) | Relies on the Go standard library and on circl; no side-channel evaluation of this library's own code |
