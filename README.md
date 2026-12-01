@@ -22,7 +22,7 @@ A quantum computer could decrypt recorded traffic later. Quantum-Go protects the
 - **Pre-1.0 and research-grade.** No third-party audit yet.
 - **Not a validated FIPS 140-3 module.** A FIPS build mode with self-tests ships.
 - **Large handshake.** About ten times the size of WireGuard's, because ML-KEM-1024 keys and ciphertexts are large. The X-Wing suite is the smaller option, at a lower security level.
-- **Reviewable core.** The core is about 9,000 lines of Go outside tests, blank lines and comments (chkem, crypto, protocol, tunnel, internal), small enough for one reviewer to read end to end. `scripts/loc.sh` checks the figure in CI.
+- **Reviewable core.** The core is about 9,500 lines of Go outside tests, blank lines and comments (chkem, crypto, protocol, tunnel, internal), small enough for one reviewer to read end to end. `scripts/loc.sh` checks the figure in CI.
 
 ## Features
 
