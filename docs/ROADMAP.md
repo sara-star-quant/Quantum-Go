@@ -640,7 +640,8 @@ The following jurisdictions have specific requirements for **users deploying** e
   KEM member so the cascade is secure if ANY of {structured lattice (ML-KEM),
   code-based (HQC), classical ECDH (X25519)} holds, hedging a hypothetical
   lattice-family break. HQC is NIST's selected code-based backup KEM (March 2025);
-  it is the only standardized, MTU-workable code-based option (Classic McEliece's
+  it is the code-based option with workable
+  sizes, although its NIST standard is not published yet (Classic McEliece's
   ~1 MB public key is impractical for the datagram handshake; BIKE was not selected).
   Status: (1) the KEM-agility interface in `pkg/chkem` shipped in v0.0.15 (pluggable,
   negotiated suites with CH-KEM-v1 and X-Wing), so adding a third cascade member is
@@ -651,10 +652,11 @@ The following jurisdictions have specific requirements for **users deploying** e
   primitive: HQC is absent from `cloudflare/circl` (verified against v1.6.3 and `main`),
   so sourcing it needs either CGO (liboqs-go, which breaks the pure-Go release and FIPS
   builds unless build-tagged) or a hand-vetted pure-Go port - both deferred. Revisit when
-  circl ships `kem/hqc` or a pure-Go HQC clears an independent audit. Not urgent: the
-  current ML-KEM-1024 + X25519 hybrid already backstops a lattice weakening classically
-  and a quantum adversary post-quantumly, so this is defense-in-depth diversification,
-  not a fix for a present exposure.
+  circl ships `kem/hqc` or a pure-Go HQC clears an independent audit. X25519 covers only a
+  classical weakness in ML-KEM. Against a quantum computer ML-KEM is the only public-key protection,
+  so a practical quantum attack on it would leave no public-key fallback. Outside review of the
+  November 2026 module-lattice result ([CIRG](https://cirg.org/statements/1/)) puts that attack far
+  beyond practical cost for ML-KEM parameters and expects it to improve.
 
 ### Adapted Research Directions
 

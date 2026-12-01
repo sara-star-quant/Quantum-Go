@@ -303,7 +303,7 @@ func (s *Session) Close() {
 |--------|------------|
 | Quantum computer | ML-KEM-1024 post-quantum security |
 | Classical cryptanalysis | X25519 hybrid approach |
-| Harvest-now-decrypt-later | Immediate quantum resistance |
+| Harvest-now-decrypt-later | Rests on ML-KEM: X25519 gives no quantum fallback |
 | Man-in-the-middle | Transcript binding, authentication |
 | Replay attacks | Sequence numbers, sliding window |
 | Side-channel attacks | Constant-time crypto, Go std lib |

@@ -39,7 +39,7 @@ This threat model evaluates the security posture of the Quantum-Go tunnel encryp
 | Cryptographic      | Low        | Algorithm strength well-established                                                                                              |
 | Implementation     | Moderate   | Standard library dependencies                                                                                                    |
 | Operational        | Moderate   | Key management practices                                                                                                         |
-| Quantum Threat     | Low        | Hybrid ML-KEM-1024 and X25519 key exchange; that it holds if either component holds is argued, not proven (claims register C-03) |
+| Quantum Threat     | Low        | Hybrid ML-KEM-1024 and X25519 key exchange; that it holds if either component holds is argued, not proven (claims register C-03); against a quantum computer only ML-KEM protects |
 | Regulatory         | Low        | FIPS compliance roadmap defined                                                                                                  |
 | Availability (UDP) | Moderate   | A cookie proves an address, not how many handshakes it may hold (T12)                                                            |
 
@@ -320,8 +320,8 @@ T3 and T14 stay where they are for different reasons: T3 relies on the standard 
 
 | Threat            | Mitigation          | Effectiveness |
 | ----------------- | ------------------- | ------------- |
-| T1 (ML-KEM break) | Hybrid with X25519  | High          |
-| T2 (Quantum)      | ML-KEM-1024         | Full          |
+| T1 (ML-KEM break) | Hybrid with X25519  | Classical attacks only; X25519 falls to a quantum computer |
+| T2 (Quantum)      | ML-KEM-1024         | Holds only while ML-KEM holds; no public-key fallback      |
 | T3 (Side-channel) | Go standard library | High          |
 
 **Implementation:**
