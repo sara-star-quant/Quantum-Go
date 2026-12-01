@@ -1008,6 +1008,10 @@ func (s *Session) ProcessRekeyResponse(ciphertextBytes []byte) error {
 	s.sendCipher = newSendCipher
 	s.startSendKeyEpoch()
 	s.pendingRecvCipher = newRecvCipher
+	// The responder switches its send key right after it answers, so the old receive key has seen
+	// its last record. Count from here, not from the first new-key record, or a send in between
+	// finds the rekey still due.
+	s.startRecvKeyEpoch()
 	s.pendingRekeySecret = newSecret
 	committed = true
 

@@ -87,3 +87,21 @@ func TestOneWayDownloadRekeysAndKeepsFlowing(t *testing.T) {
 	default:
 	}
 }
+
+// Once the initiator has the responder's answer, the responder seals under the new key. Whatever the
+// old key received no longer counts, even before the first new-key record arrives. Otherwise a send in
+// that gap finds the rekey still due and starts a second one.
+func TestNoSecondRekeyIsDueBetweenTheResponseAndTheFirstNewKeyRecord(t *testing.T) {
+	st := startRekey(t, "requested")
+	st.initiator.BytesReceived.Add(constants.MaxBytesBeforeRekey)
+	ct, err := st.responder.PrepareRekeyResponse(st.pub, st.activation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.initiator.ProcessRekeyResponse(ct); err != nil {
+		t.Fatal(err)
+	}
+	if st.initiator.NeedsRekey() {
+		t.Fatal("a rekey is due right after one finished, because the old receive key's traffic still counts")
+	}
+}

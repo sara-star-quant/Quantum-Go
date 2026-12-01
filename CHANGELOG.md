@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Up to 0.0.37, once a stream session had sent 64 GiB or 2^28 records in total, every later `Send` found a rekey due, so the initiator kept rekeying for the rest of the session. Both limits now count per key. `Stats` still reports session totals.
 - Up to 0.0.37 a one-way datagram flow never rekeyed either, and the sender stopped at 2^28 datagrams. The initiator now checks the epoch every 1,024 received datagrams. It starts the rekey in the background.
 - A datagram numbered just before a rekey switched epochs could fail with a nonce-exhaustion error although its key had sealed almost nothing. It is now sealed, or lost like any datagram that crosses the switch.
+- A stream initiator that had just finished a rekey could start a second one at once, because the old receive key's traffic still counted until the first new-key record arrived.
 - `quantum-tunnel forward` resets the app's TCP connection when the tunnel ends before the far side's EOF frame. Before, the app saw a clean close and could take a cut-off message for a complete one.
 - A stream rekey record takes its sequence number under the write lock. A large concurrent `SendBatch` could overtake it and push it out of the peer's replay window.
 
