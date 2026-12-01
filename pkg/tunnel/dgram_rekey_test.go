@@ -62,8 +62,9 @@ func TestDatagramRekeyAutoTrigger(t *testing.T) {
 	defer func() { _ = epA.Close() }()
 	defer func() { _ = epB.Close() }()
 
-	// Set startSeq so seq-startSeq wraps to >= the high-water mark on the next Send.
+	// Move the send sequence one high-water mark past the epoch start, so the next Send is due.
 	s := client.Session()
+	s.sendSeq.Add(datagramRekeyHighWater)
 	s.dgramEpochs.cur.startSeq = s.sendSeq.Load() - datagramRekeyHighWater
 
 	sendRecv(t, client, server, "still epoch 0") // sealed before the trigger fires

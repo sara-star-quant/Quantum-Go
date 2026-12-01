@@ -27,7 +27,7 @@ func (s *Session) DatagramSealTo(dst, aad []byte, seq uint64, plaintext, nonce [
 	if cur == nil || cur.sendCipher == nil {
 		return nil, qerrors.ErrInvalidState
 	}
-	if seq-cur.startSeq >= constants.MaxPacketsBeforeRekey {
+	if seq >= cur.startSeq && seq-cur.startSeq >= constants.MaxPacketsBeforeRekey {
 		return nil, qerrors.ErrNonceExhausted
 	}
 	if nonce == nil {

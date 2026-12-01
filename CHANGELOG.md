@@ -14,8 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Up to 0.0.37 a stream tunnel stayed open after a refused record and delivered the records that followed, although the threat model said it ended. It counted no forgeries.
-- Up to 0.0.37 a one-way stream flow never rekeyed. Only the initiator starts a rekey, and it checked only what it had sent, so a server that sends while the client reads kept one key past the byte, record and time limits, and at 2^28 records `Send` failed. The initiator now also counts received traffic against the peer's key and starts the rekey from `Receive`, in its own goroutine. Both ends must keep calling `Receive`, as in any stream with rekeys. The datagram transport has the same gap and is not changed here.
+- Up to 0.0.37 a one-way stream flow never rekeyed. Only the initiator starts a rekey, and it checked only what it had sent, so a server that sends while the client reads kept one key past the byte, record and time limits. At 2^28 records `Send` failed. The initiator now also counts received traffic against the peer's key and starts the rekey from `Receive`, in its own goroutine. Both ends must keep calling `Receive`, as in any stream with rekeys. The datagram transport had the same gap, see the next entry.
 - Up to 0.0.37, once a stream session had sent 64 GiB or 2^28 records in total, every later `Send` found a rekey due, so the initiator kept rekeying for the rest of the session. Both limits now count per key. `Stats` still reports session totals.
+- Up to 0.0.37 a one-way datagram flow never rekeyed either, and the sender stopped at 2^28 datagrams. The initiator now checks the epoch every 1,024 received datagrams. It starts the rekey in the background.
+- A datagram numbered just before a rekey switched epochs could fail with a nonce-exhaustion error although its key had sealed almost nothing. It is now sealed, or lost like any datagram that crosses the switch.
 - A stream rekey record takes its sequence number under the write lock. A large concurrent `SendBatch` could overtake it and push it out of the peer's replay window.
 
 ### CI

@@ -33,6 +33,20 @@ var errRekeyTimeout = errors.New("tunnel: datagram rekey timed out")
 // DatagramSeal) so the rotation completes before the key budget is exhausted.
 const datagramRekeyHighWater = constants.MaxPacketsBeforeRekey * 9 / 10
 
+// datagramRekeyDueOnRecv is datagramRekeyDue for the receive path. The peer's key wears with
+// what the peer sends, and the initiator, which starts every rekey, sees that only as received
+// datagrams. A flow that goes one way never reaches the check in Send.
+func (s *Session) datagramRekeyDueOnRecv() bool {
+	s.mu.RLock()
+	cur := s.datagramCurLocked()
+	s.mu.RUnlock()
+	if cur == nil {
+		return false
+	}
+	return s.PacketsRecv.Load()-cur.startRecv >= datagramRekeyHighWater ||
+		time.Since(cur.startedAt) >= time.Duration(constants.MaxSessionDurationSeconds)*time.Second
+}
+
 // datagramRekeyDue reports whether the current epoch has sealed enough datagrams, or
 // has been live long enough, to warrant a background rekey. The time bound matches the
 // stream path's session lifetime, so a slow link that never reaches the packet bound
@@ -44,7 +58,7 @@ func (s *Session) datagramRekeyDue(seq uint64) bool {
 	if cur == nil {
 		return false
 	}
-	return seq-cur.startSeq >= datagramRekeyHighWater ||
+	return (seq >= cur.startSeq && seq-cur.startSeq >= datagramRekeyHighWater) ||
 		time.Since(cur.startedAt) >= time.Duration(constants.MaxSessionDurationSeconds)*time.Second
 }
 

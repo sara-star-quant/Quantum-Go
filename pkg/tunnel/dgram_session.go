@@ -25,6 +25,7 @@ type datagramEpoch struct {
 	recvCipher  *crypto.AEAD
 	startSeq    uint64    // send sequence at which this epoch became current
 	startedAt   time.Time // wall time at which this epoch became current
+	startRecv   int64     // PacketsRecv when this epoch became current
 	retireAfter time.Time // zero for the current epoch; set when demoted to prev
 }
 
@@ -173,7 +174,7 @@ func (s *Session) DatagramSeal(aad []byte, seq uint64, plaintext []byte) ([]byte
 	// background rekey well before this (datagramRekeyHighWater), so reaching the
 	// cap means rekey could not complete; refuse rather than overrun the key's safe
 	// usage limit.
-	if seq-cur.startSeq >= constants.MaxPacketsBeforeRekey {
+	if seq >= cur.startSeq && seq-cur.startSeq >= constants.MaxPacketsBeforeRekey {
 		return nil, qerrors.ErrNonceExhausted
 	}
 
@@ -282,7 +283,7 @@ func (s *Session) AdvanceDatagramEpoch(newSecret []byte) (uint8, error) {
 	old.retireAfter = time.Now().Add(time.Duration(constants.DatagramPrevEpochRetainSeconds) * time.Second)
 	newEpoch := old.epoch + 1
 	s.dgramEpochs.prev = old
-	s.dgramEpochs.cur = &datagramEpoch{epoch: newEpoch, sendCipher: send, recvCipher: recv, startSeq: s.sendSeq.Load(), startedAt: time.Now()}
+	s.dgramEpochs.cur = &datagramEpoch{epoch: newEpoch, sendCipher: send, recvCipher: recv, startSeq: s.sendSeq.Load(), startedAt: time.Now(), startRecv: s.PacketsRecv.Load()}
 
 	// Adopt the new secret as the master secret for any subsequent rekey ratchet.
 	s.masterSecret = make([]byte, len(newSecret))

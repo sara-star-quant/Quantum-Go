@@ -1175,11 +1175,16 @@ func (e *DatagramEndpoint) routeDatagram(src net.Addr, data []byte) error {
 			ds.setPeerAddr(src)
 		}
 		sess.BytesReceived.Add(int64(len(pt)))
-		sess.PacketsRecv.Add(1)
+		n := sess.PacketsRecv.Add(1)
 		select {
 		case ds.recvCh <- pt:
 		default: // slow reader: drop (UDP semantics), but count it so the loss is visible
 			sess.InboxDropped.Add(1)
+		}
+		// A one-way flow from the peer never reaches the check in Send. Look every 1024th
+		// datagram, which is far inside the wear limit and costs the hot path nothing.
+		if n&1023 == 0 && sess.Role == RoleInitiator && !ds.rekeyActive.Load() && sess.datagramRekeyDueOnRecv() {
+			go func() { _ = (&DatagramConn{ep: e, ds: ds}).Rekey() }()
 		}
 		return nil
 	case protocol.DatagramFrameClose:
