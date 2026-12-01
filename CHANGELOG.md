@@ -7,8 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased][]
 
+## [0.0.38][] - 2026-12-01
+
+**Theme:** A flow that goes one way now rotates its keys. Until now the initiator counted only its own sends, so a server that streamed to a client kept one key past the byte, record and time limits and stopped sending at 2^28 records. This release fixes both transports. A stream also closes on the first record it refuses. `quantum-tunnel forward` resets the app's connection when a tunnel is cut short. The docs now say that against a quantum computer only ML-KEM protects. No advisory applies: nothing in this range is a remote crash or a key exposure. Two behaviors change, listed first.
+
 ### Upgrade notes
 
+- `quantum-tunnel forward` resets the app's TCP connection when the tunnel ends before the far side's EOF frame. Affected: apps that took a clean close as the end of a message. They now see a connection reset on a cut stream and should treat it as an error.
 - A stream tunnel closes on the first received record that fails a check (authentication, replay, format, rekey or a peer alert other than close notify). `Receive` returns the cause once, then `ErrTunnelClosed`. Affected: code that kept reading after such an error; dial again instead. A read timeout between records does not close the tunnel. A timeout partway through a record loses the position in the stream, so dial again.
 
 ### Fixed
@@ -19,11 +24,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Up to 0.0.37 a one-way datagram flow never rekeyed either, and the sender stopped at 2^28 datagrams. The initiator now checks the epoch every 1,024 received datagrams. It starts the rekey in the background.
 - A datagram numbered just before a rekey switched epochs could fail with a nonce-exhaustion error although its key had sealed almost nothing. It is now sealed, or lost like any datagram that crosses the switch.
 - A stream initiator that had just finished a rekey could start a second one at once, because the old receive key's traffic still counted until the first new-key record arrived.
-- `quantum-tunnel forward` resets the app's TCP connection when the tunnel ends before the far side's EOF frame. Before, the app saw a clean close and could take a cut-off message for a complete one.
 - A stream rekey record takes its sequence number under the write lock. A large concurrent `SendBatch` could overtake it and push it out of the peer's replay window.
+
+### Docs
+
+- The README, `pkg/tunnel/doc.go`, `SECURITY.md`, the architecture and comparison pages and the CLI help say that against a quantum computer only ML-KEM protects. X25519 covers a classical flaw in ML-KEM, not a quantum one. The README opening says a peer proves its identity only through a pre-shared key or a pinned server key.
+- The roadmap and threat model scope the quantum protection claim to ML-KEM. The docs give tunnel throughput in Gbps.
+- Corrections for docs that disagreed with the code. `docs/usage/FORWARD.md` says a cut stream shows up as an error.
 
 ### CI
 
+- GitHub Actions pins move to sbom-action 0.24.4, CodeQL 4.39.5 and cosign-installer 4.1.4.
 - Release notes link every repository path to the release tag (`scripts/release-notes.py`), so the page shows the files as the release shipped them; the newest section is rendered in CI and fails on a relative link.
 
 ## [0.0.37][] - 2026-11-26
@@ -773,7 +784,8 @@ Benchmark results (Apple Silicon M1 Pro, Go 1.26):
 - Basic tunnel API
 - Unit tests for crypto primitives
 
-[Unreleased]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.37...HEAD
+[Unreleased]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.38...HEAD
+[0.0.38]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.37...v0.0.38
 [0.0.37]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.36...v0.0.37
 [0.0.36]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.35...v0.0.36
 [0.0.35]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.34...v0.0.35

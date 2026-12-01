@@ -2,7 +2,7 @@
 
 This is a self-authored threat model, informed by the NIST SP 800-30 risk methodology. It is NOT an independent third-party security audit; a third-party audit is tracked separately on the roadmap. Risk ratings reflect the authors' analysis of the design as of the dates noted.
 
-**Last Updated:** 2026-11-26 (release v0.0.37, wire protocol 6.0)
+**Last Updated:** 2026-12-01 (release v0.0.38, wire protocol 6.0)
 
 Revised after two independent code reads before v0.0.36. T12 to T15 are new (half-open slot exhaustion from one valid address, forgery attempts against one AEAD key, the static pinned-key accept or reject signal, rekey failure and desync); T8 and the protocol vulnerabilities in 5.3 were updated, and 5.3 now lists what the reads found, fixed or open. The scores for T1 to T5 are unchanged from the January assessment. Section 6 is a table of every threat before and after mitigation, replacing the two grids that predated the November revision. Each security claim this document relies on is in the [claims register](CLAIMS.md) with its status and evidence.
 
@@ -281,6 +281,7 @@ Risk Score: 1-25
 | V25 | A forged but well-formed ServerHello makes the initiator process it (ML-KEM decapsulation never fails on a well-formed ciphertext), so the genuine flight fails its MAC and the handshake can only time out | Low      | Accepted: needs the initiator's random 32-bit index, which only an on-path attacker sees (that attacker can drop packets anyway) or an off-path attacker guesses at 2^-32 per packet; a timeout makes the application redial with a new index. A rollback to the ClientHello state would remove it at the cost of more handshake state to keep consistent |
 | V26 | The handshake replayed its cached flight to any message of the same type                                                                                                                                    | Low      | Fixed in 0.0.37: a replay needs a byte-identical repeat                                                                                                                                                                                                                                                                                                   |
 | V27 | A second rekey request before activation replaced the pending keys unscrubbed                                                                                                                               | Low      | Fixed in 0.0.37: PrepareRekeyResponse refuses it; rekey secrets are scrubbed on error paths                                                                                                                                                                                                                                                               |
+| V28 | A flow that went one way never rekeyed: the initiator counted only its own sends, so a peer that streamed to it kept one key past the byte, record and time limits | Medium | Fixed in 0.0.38: the initiator counts received traffic and starts the rekey on both transports; the limits count per key |
 
 ---
 
@@ -444,4 +445,4 @@ Keys rotate by a rekey that the initiator starts before a key reaches its wear l
 
 ## Appendix B: Document Control
 
-**Last Updated:** 2026-11-26 (v0.0.37)
+**Last Updated:** 2026-12-01 (v0.0.38)
