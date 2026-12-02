@@ -46,11 +46,7 @@ Cloud results come first because they cross a real network. [PERFORMANCE.md](doc
 | **Datagram loss**, Google Cloud, 1 to 4 Gbps offered | Under 0.01% with the built-in 256-entry inbox and a 4 MiB receive buffer (raise `rmem_max`). An earlier setup, a 64-entry inbox and the default socket buffer, lost 5 to 7%. A 2 vCPU AWS pair tuned the same way loses 0.2% to 0.5% at 4 Gbps because the receiver runs out of CPU. |
 | **One stream tunnel, loopback** | Laptop (Apple M1 Pro): about 20 Gbps at 60 KB records, 9.6 Gbps at 8 KB. Linux CI runners: about 11 to 13 Gbps at 60 KB. |
 | **Datagram, one flow, loopback** (Linux CI, x86-64 / arm64) | 1.6 / 2.4 Gbps with `Send`; 5.6 / 4.2 Gbps with `SendBatch` and offload. |
-| **`SendBatch`, 256 B stream records** | 2 to 3x on macOS, Windows and x86-64 Linux. From 8 KB up, about 1.0x on Linux and Windows; the macOS runner still gains 1.4 to 1.8x. |
-| **Time until the client can send** | 1 RTT plus about 1 ms or less: 21 ms on a 20 ms link, 101 ms on a 100 ms link. |
-| **Handshake CPU, both sides** | 340 to 610 µs on Linux, macOS and Windows CI runners. Static-key authentication adds about 35 to 50%. |
-| **Raw AES-256-GCM, one core** | About 2.5 GB/s (Apple M1 Pro). |
-| **Wire cost** | 29 B per stream record; about 1.7 KB for the client's handshake flight (ML-KEM-1024). |
+| **Handshake** | The client can send after 1 RTT plus about 1 ms or less: 21 ms on a 20 ms link, 101 ms on a 100 ms link. CPU on both sides: 340 to 610 µs on Linux, macOS and Windows CI runners; static-key authentication adds about 35 to 50%. Wire cost: 29 B per stream record and about 1.7 KB for the client's handshake flight (ML-KEM-1024). |
 
 ## Is it for you?
 
