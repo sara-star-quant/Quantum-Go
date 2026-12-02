@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased][]
 
+## [0.0.39][] - 2026-12-02
+
+**Theme:** A stream receiver now requires every record in turn. Up to 0.0.38 it accepted a deleted or reordered record as long as the sequence numbers stayed inside the replay window, which a party that relays the connection could use against stream integrity (GHSA-5w2q-7gcg-c7xp). The 0.0.38 notes said no advisory applied. That was wrong. The correction is below. A tunnel now ends at the first record that is not the next one. The flaw exposes no key or plaintext, and the datagram transport does not have it.
+
 ### Upgrade notes
 
 - A stream receiver ends the tunnel at the first record that is not the next one in turn. Affected: a peer that skips or repeats sequence numbers. This library's own sender never does, so there is nothing to do.
@@ -15,7 +19,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - GHSA-5w2q-7gcg-c7xp: up to 0.0.38 a stream receiver accepted deleted and reordered records, as long as their numbers stayed inside the 1,024-record replay window. Fixed in 0.0.39. A cut after the last records still goes undetected, so frame a message that must arrive whole with an authenticated end marker.
 
+### Fixed
+
+- A local `Close` that races a receive no longer counts as a protocol error and returns `ErrTunnelClosed`.
+
+### Docs
+
+- `Receive` and `docs/STABILITY.md` say that a cut stream and a finished one look the same, because the close notice carries no authentication. An authenticated close is on the roadmap.
+- Release plans from before 0.0.38 moved from `docs/ROADMAP.md` to `docs/ROADMAP_HISTORY.md`. The README performance table lists the rows a reader needs. `docs/PERFORMANCE.md` keeps the rest.
+
 ## [0.0.38][] - 2026-12-01
+
+**Correction (added with 0.0.39):** the Theme below says no advisory applies. GHSA-5w2q-7gcg-c7xp affects this release and every earlier one, and 0.0.39 fixes it.
 
 **Theme:** A flow that goes one way now rotates its keys. Until now the initiator counted only its own sends, so a server that streamed to a client kept one key past the byte, record and time limits and stopped sending at 2^28 records. This release fixes both transports. A stream also closes on the first record it refuses. `quantum-tunnel forward` resets the app's connection when a tunnel is cut short. The docs now say that against a quantum computer only ML-KEM protects. No advisory applies: nothing in this range is a remote crash or a key exposure. Two behaviors change, listed first.
 
@@ -792,7 +807,8 @@ Benchmark results (Apple Silicon M1 Pro, Go 1.26):
 - Basic tunnel API
 - Unit tests for crypto primitives
 
-[Unreleased]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.38...HEAD
+[Unreleased]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.39...HEAD
+[0.0.39]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.38...v0.0.39
 [0.0.38]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.37...v0.0.38
 [0.0.37]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.36...v0.0.37
 [0.0.36]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.35...v0.0.36

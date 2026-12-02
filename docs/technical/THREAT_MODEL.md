@@ -2,7 +2,7 @@
 
 This is a self-authored threat model, informed by the NIST SP 800-30 risk methodology. It is NOT an independent third-party security audit; a third-party audit is tracked separately on the roadmap. Risk ratings reflect the authors' analysis of the design as of the dates noted.
 
-**Last Updated:** 2026-12-01 (release v0.0.38, wire protocol 6.0)
+**Last Updated:** 2026-12-02 (release v0.0.39, wire protocol 6.0)
 
 Revised after two independent code reads before v0.0.36. T12 to T15 are new (half-open slot exhaustion from one valid address, forgery attempts against one AEAD key, the static pinned-key accept or reject signal, rekey failure and desync); T8 and the protocol vulnerabilities in 5.3 were updated, and 5.3 now lists what the reads found, fixed or open. The scores for T1 to T5 are unchanged from the January assessment. Section 6 is a table of every threat before and after mitigation, replacing the two grids that predated the November revision. Each security claim this document relies on is in the [claims register](CLAIMS.md) with its status and evidence.
 
@@ -446,4 +446,4 @@ Keys rotate by a rekey that the initiator starts before a key reaches its wear l
 
 ## Appendix B: Document Control
 
-**Last Updated:** 2026-12-01 (v0.0.38)
+**Last Updated:** 2026-12-02 (v0.0.39)
