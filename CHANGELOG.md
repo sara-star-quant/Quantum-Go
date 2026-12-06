@@ -7,27 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased][]
 
+## [0.0.40][] - 2026-12-07
+
+**Theme:** A stream receiver can now tell a finished stream from a cut one. Up to 0.0.39 the close notice carried no authentication, so a party on the path could end a stream early and have it pass as complete. Protocol 6.1 seals the close under the session key. Both ends must run 0.0.40 for that, while mixed versions keep working as before. Check the upgrade notes if you match `ErrTunnelClosed` or run a shell inside the container image.
+
 ### Upgrade notes
 
 - `Receive` on a stream returns `ErrTruncated` when a 6.1 peer's stream ends without its authenticated close. It matches `ErrTunnelClosed`, so existing checks keep working; test for `ErrTruncated` first where a cut must not pass as an end.
 - `Close` on a stream with a 6.1 peer waits up to 5 seconds to send the close record, where it waited 100 ms before. Only a peer that has stopped reading makes it wait.
+- The container image has no shell and no package manager. A script that ran a shell inside it needs a debug container instead.
 
-### Added
+### Security
 
-- Protocol 6.1: a stream ends with a close record sealed under the session key. 6.0 peers interoperate and keep the unauthenticated close.
-
-### Changed
-
-- The container image builds `FROM scratch`: the binary and the license files, no shell and no package manager. A script that ran a shell inside the image needs a debug container instead.
-- The container image reports its release version. Earlier images reported `0.0.4`.
+- Between 6.1 peers a cut or forged stream close reads as truncation. A clean end says the peer called `Close`, not that its message is complete.
 
 ### Fixed
 
 - A handshake that the peer rejects, a wrong key for example, logs that rejection instead of `message too large`.
+- The container image reports its release version. Earlier images reported `0.0.4`.
+
+### Changed
+
+- The container image builds `FROM scratch` with the binary and the license files only.
+
+### Added
+
+- Protocol 6.1: a stream ends with a close record sealed under the session key. `docs/PROTOCOL.md` specifies it and the conformance vectors include it.
 
 ### Docs
 
-- The pilot guide installs the binary under the name its commands use, points at the release binary while the container image does not allow anonymous pulls, plus it labels the throughput figure as the library's.
+- The pilot guide installs the binary under the name its commands use. It points at the release binary while the container image refuses anonymous pulls. It labels the throughput figure as the library's.
 
 ## [0.0.39][] - 2026-12-02
 
@@ -829,7 +838,8 @@ Benchmark results (Apple Silicon M1 Pro, Go 1.26):
 - Basic tunnel API
 - Unit tests for crypto primitives
 
-[Unreleased]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.39...HEAD
+[Unreleased]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.40...HEAD
+[0.0.40]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.39...v0.0.40
 [0.0.39]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.38...v0.0.39
 [0.0.38]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.37...v0.0.38
 [0.0.37]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.36...v0.0.37
