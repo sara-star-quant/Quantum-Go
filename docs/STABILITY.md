@@ -44,7 +44,8 @@ Every error below is an exported value of `pkg/tunnel` that you can match with `
 | `ErrServerKeyMismatch`, `ErrStaticAuthRequired` | The pinned server key did not match, or static authentication was required and not offered. |
 | `ErrUnsupportedVersion`, `ErrUnsupportedCipherSuite`, `ErrUnsupportedKEMSuite` | Negotiation found no common version or suite. |
 | `ErrInvalidPSK`, `ErrPSKMisconfigured`, `ErrStaticAuthMisconfigured` | A configuration error caught before any packet is sent. |
-| `ErrTunnelClosed` | The tunnel ended: locally, by the peer's close notice or by the connection ending. The close notice carries no authentication, so a cut stream and a finished one look the same. Frame a message that must arrive whole with an authenticated end marker. |
+| `ErrTunnelClosed` | The tunnel ended: locally or by the peer. From a stream `Receive` it means the peer called `Close` and every record it sent before that arrived, unless the error is also `ErrTruncated`. It does not mean the peer's message is complete. A peer on protocol 6.0 sends no authenticated close, so with one a cut stream looks the same. |
+| `ErrTruncated` | A stream ended without the peer's authenticated close: cut, tampered with or abandoned. It also matches `ErrTunnelClosed` and `io.ErrUnexpectedEOF`, so check for it first. A connection reset comes back as the network error itself. |
 | `ErrRekeyInProgress` | A rekey is already running. |
 | `ErrMessageTooLarge`, `ErrInvalidState` | A message was oversized, or arrived out of sequence. |
 | `ErrPoolClosed`, `ErrPoolTimeout`, `ErrPoolExhausted` | Pool conditions. |

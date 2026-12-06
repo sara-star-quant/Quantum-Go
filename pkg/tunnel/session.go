@@ -546,6 +546,37 @@ func (s *Session) Decrypt(ciphertext []byte, seq uint64) ([]byte, error) {
 	return s.decryptDataTo(nil, ciphertext, seq, aad, nil)
 }
 
+// closeAAD is the additional data of a close record. It carries the record type, which a data
+// record's additional data does not, so one cannot be retyped into the other.
+func closeAAD(seq uint64) []byte {
+	aad := make([]byte, 9)
+	aad[0] = byte(protocol.MessageTypeClose)
+	binary.BigEndian.PutUint64(aad[1:], seq)
+	return aad
+}
+
+// sealCloseFrame seals the close record: an empty plaintext under the next sequence number.
+func (s *Session) sealCloseFrame() ([]byte, error) {
+	seq, cipher, prefix, timer, err := s.sealPrep(0)
+	if err != nil {
+		return nil, err
+	}
+	var nonce [constants.AESNonceSize]byte
+	buildAEADNonce(nonce[:], prefix, seq)
+	sealed, err := cipher.SealWithNonce(nonce[:], nil, closeAAD(seq))
+	if err != nil {
+		s.releaseSeq(seq)
+		return nil, err
+	}
+	s.sealDone(timer, 0)
+	frame, err := dataFrameCodec.EncodeData(seq, sealed)
+	if err != nil {
+		return nil, err
+	}
+	frame[0] = byte(protocol.MessageTypeClose)
+	return frame, nil
+}
+
 // decryptDataTo is Decrypt with the additional data supplied and the plaintext appended
 // to dst. The stream receive path passes the sequence-number bytes of the frame header
 // as aad, which are exactly what the sender authenticated, so no separate buffer is

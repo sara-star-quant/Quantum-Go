@@ -55,7 +55,7 @@ func TestInventoryReportsWhatTheBuildCanDo(t *testing.T) {
 	if inv.SchemaVersion != inventorySchema || inv.Tool != "quantum-tunnel" {
 		t.Fatalf("header wrong: %+v", inv)
 	}
-	if want := "6.0"; inv.Protocol != want || inv.Protocol != formatProtocol(protocol.Current) {
+	if want := "6.1"; inv.Protocol != want || inv.Protocol != formatProtocol(protocol.Current) {
 		t.Fatalf("protocol %q, want %q", inv.Protocol, want)
 	}
 	if inv.Version == "" || inv.GoVersion == "" || inv.Platform == "" {

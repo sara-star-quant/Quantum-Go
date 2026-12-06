@@ -6,6 +6,7 @@ package errors
 import (
 	"errors"
 	"fmt"
+	"io"
 )
 
 // Sentinel errors for cryptographic operations
@@ -110,6 +111,10 @@ var (
 var (
 	// ErrTunnelClosed indicates the tunnel has been closed
 	ErrTunnelClosed = errors.New("tunnel: connection closed")
+
+	// ErrTruncated indicates a stream that ended without the peer's authenticated close. It
+	// matches ErrTunnelClosed and io.ErrUnexpectedEOF, so check for it first.
+	ErrTruncated = fmt.Errorf("%w without the peer's close record: %w", ErrTunnelClosed, io.ErrUnexpectedEOF)
 
 	// ErrRekeyRequired indicates a rekey operation is required
 	ErrRekeyRequired = errors.New("tunnel: rekey required")

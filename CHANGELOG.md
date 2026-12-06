@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased][]
 
+### Upgrade notes
+
+- `Receive` on a stream returns `ErrTruncated` when a 6.1 peer's stream ends without its authenticated close. It matches `ErrTunnelClosed`, so existing checks keep working; test for `ErrTruncated` first where a cut must not pass as an end.
+- `Close` on a stream with a 6.1 peer waits up to 5 seconds to send the close record, where it waited 100 ms before. Only a peer that has stopped reading makes it wait.
+
+### Added
+
+- Protocol 6.1: a stream ends with a close record sealed under the session key. 6.0 peers interoperate and keep the unauthenticated close.
+
 ### Changed
 
 - The container image builds `FROM scratch`: the binary and the license files, no shell and no package manager. A script that ran a shell inside the image needs a debug container instead.

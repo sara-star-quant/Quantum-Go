@@ -115,10 +115,7 @@ func (p *Pool) Close() error {
 	p.healthWg.Wait()
 
 	// Close all connections outside the lock
-	for _, pc := range connsToClose {
-		_ = pc.tunnel.Close()
-		p.notifyConnectionClosed("pool_closed")
-	}
+	p.closeAll(connsToClose, "pool_closed")
 
 	return nil
 }
@@ -253,6 +250,19 @@ func (p *Pool) handleWaitTimeout(ch chan *pooledConn, err error) (*PoolConn, err
 }
 
 // closeConnAsync closes a connection asynchronously and notifies observer.
+// closeAll closes the connections side by side and returns when all are closed. Each Close may
+// wait on a peer that stopped reading, so one after another those waits would add up.
+func (p *Pool) closeAll(conns []*pooledConn, reason string) {
+	var wg sync.WaitGroup
+	for _, pc := range conns {
+		wg.Go(func() {
+			_ = pc.tunnel.Close()
+			p.notifyConnectionClosed(reason)
+		})
+	}
+	wg.Wait()
+}
+
 func (p *Pool) closeConnAsync(pc *pooledConn, reason string) {
 	go func() {
 		_ = pc.tunnel.Close()
@@ -592,10 +602,7 @@ func (p *Pool) runHealthCheck() {
 	p.mu.Unlock()
 
 	// Close unhealthy connections outside the lock
-	for _, pc := range unhealthy {
-		_ = pc.tunnel.Close()
-		p.notifyConnectionClosed("health_check_failed")
-	}
+	p.closeAll(unhealthy, "health_check_failed")
 
 	// Try to maintain minimum connections
 	p.mu.Lock()

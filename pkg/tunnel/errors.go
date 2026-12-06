@@ -29,6 +29,7 @@ var (
 
 	// Tunnel lifecycle.
 	ErrTunnelClosed    = qerrors.ErrTunnelClosed
+	ErrTruncated       = qerrors.ErrTruncated
 	ErrRekeyRequired   = qerrors.ErrRekeyRequired
 	ErrRekeyInProgress = qerrors.ErrRekeyInProgress
 

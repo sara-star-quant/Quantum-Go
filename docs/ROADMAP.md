@@ -37,7 +37,7 @@ Pre-1.0 and unaudited. The goal now is a smaller, better evidenced core, not mor
 8. Adoption layers that live outside the audited core (each small, none changes the protocol): a `net.Conn` adapter in its own package so Go services can run HTTP, gRPC and database drivers over a tunnel ([#219](https://github.com/sara-star-quant/Quantum-Go/issues/219), designed around real `net.Conn` semantics: partial reads, deadlines, half-close, concurrency); the Unix-socket listener for the plain side of the forwarder and the `quantum-tunnel inventory` command shipped in v0.0.28.
 9. The KEM suite allowlist shipped in v0.0.28, so an operator can require ML-KEM-1024 only. That is the whole of "crypto policy" needed before pilots: a local setting enforced at the handshake, with no distribution service.
 10. Client device keys with mutual authentication ([#236](https://github.com/sara-star-quant/Quantum-Go/issues/236)): the one new capability that removes a real risk, because a server holding every client's PSK is a single point of failure. It adds protocol surface, so it starts only with a written spec and a formal model, after the pilots say it is needed.
-11. Authenticated close: a close record sealed under the session key, so `Receive` can tell a finished stream from one cut short. A wire change; to file.
+11. Authenticated close: a close record sealed under the session key, so `Receive` can tell a finished stream from one cut short (protocol 6.1, [#397](https://github.com/sara-star-quant/Quantum-Go/issues/397)).
 
 ### Later: after pilots or a review
 

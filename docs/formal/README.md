@@ -99,7 +99,7 @@ models - the path-filtered CI will not catch protocol drift on its own.
 ## Coverage map
 
 Verified in the models now: session-key secrecy, hybrid security, forward secrecy, injective server authentication
-(static-key-pinned mode), PSK mutual authentication including the RequirePSK dummy fold, and suite negotiation with downgrade and forged-retry resistance, for protocol version 6.0.
+(static-key-pinned mode), PSK mutual authentication including the RequirePSK dummy fold, and suite negotiation with downgrade and forged-retry resistance, for protocol version 6.1. The record layer, including the close record that 6.1 adds, is not modelled; tests cover it.
 
 Protocol 6.0 merged ServerHello and ServerFinished into one flight. The server-authentication
 model already abstracts the handshake to one server MAC over the transcript, so it covers the

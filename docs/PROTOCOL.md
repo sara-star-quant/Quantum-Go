@@ -1,9 +1,9 @@
 # Quantum-Go Wire Protocol Specification
 
 **Status:** Interop profile, descriptive of the current implementation.
-**Wire protocol version:** 6.0
+**Wire protocol version:** 6.1
 **Describes:** release v0.0.39
-**Last updated:** 2026-11-25
+**Last updated:** 2026-12-07
 
 This document specifies the Quantum-Go tunnel handshake and KEM negotiation on the wire, so that an
 independent implementation can interoperate and so the construction maps to published cryptographic
@@ -17,7 +17,7 @@ makes, with its status and evidence, is in `docs/technical/CLAIMS.md`.
 
 Two independent version numbers appear and MUST NOT be conflated:
 
-- **Wire protocol version** `protocol.Current = 6.0` (major 6, minor 0). Carried in ClientHello and
+- **Wire protocol version** `protocol.Current = 6.1` (major 6, minor 1). Carried in ClientHello and
   ServerHello. Compatibility is major-only: a peer accepts another peer iff the major versions match. Major
   5 length-prefixes the KEM material so the wire carries suite-dependent key and ciphertext sizes.
 - **KEM combiner version** `0x0002`. A fixed 2-byte tag bound into the CH-KEM-v1 combiner transcript for
@@ -171,7 +171,7 @@ HelloRetryRequest:
   version(2) || kem_suite(2)                              (frame header 05 00000004)
 ```
 
-`version` is `major(1) || minor(1)`; protocol 6.0 is `06 00`. For CH-KEM-v1, `pk` is `x25519(32) ||
+`version` is `major(1) || minor(1)`; protocol 6.1 is `06 01`. For CH-KEM-v1, `pk` is `x25519(32) ||
 mlkem1024(1568)` and `ct` is `x25519_ephemeral(32) || mlkem1024_ct(1568)`. The two flags are the last two
 fields of the payload, in the order shown, and both are required. Each flag is 0 or 1; any other value fails the
 handshake with a generic alert, as do a missing flag, an empty `kem_suites` list and a field placed anywhere else.
@@ -309,16 +309,25 @@ Replay protection: the receiver tracks a 1024-bit sliding window over `seq`; a s
 (too old) or already seen is rejected. The window persists across a rekey (the trial-decrypt cipher
 promotion of Section 8 does not reset it), so a replay of a rekey-boundary record fails.
 
-Order: the receiver requires each record, rekey records included, to carry the number after the previous one, starting at 0. The check follows authentication, so a forged record cannot move the counter. A record with any other number ends the tunnel, so the receiver detects a deleted or reordered record. It does not detect dropped last records followed by a close: the close notice carries no authentication. A message that must arrive whole needs an authenticated end marker, as the forward mode frames have.
+Order: the receiver requires each record, rekey records included, to carry the number after the previous one, starting at 0. The check follows authentication, so a forged record cannot move the counter. A record with any other number ends the tunnel, so the receiver detects a deleted or reordered record. The close record below carries the next number too, so between 6.1 peers it also shows that no record before it is missing.
 
 Key wear: an epoch's key seals at most `MaxPacketsBeforeRekey` (2^28) records. The implementation starts a
 rekey well before that; reaching the cap aborts rather than overrunning the key's safe usage.
 
 Sequence numbers start at 0 in each direction. The first data record a sender emits carries `seq` 0.
 
-Keepalive and shutdown: Ping (0x12) / Pong (0x13) keepalives and an Alert (0xF0) all share the framing of the
-record layer. A graceful close sends the `close_notify` alert; the Close type (0x14) is defined and a receiver
-acts on it, but the stream transport's shutdown uses the alert.
+Keepalive and shutdown: Ping (0x12) / Pong (0x13) keepalives, the Close record (0x14) and an Alert (0xF0) all share
+the framing of the record layer.
+
+A 6.1 endpoint whose peer announced minor 1 or higher ends a stream with a Close record:
+`0x14 || len32(8 + 16) || seq(8) || tag(16)`. It is the AEAD seal of an empty plaintext under the current send key,
+with the next record number and the nonce of Section 7. Its AAD is `0x14 || seq(8)`, so a data record, whose AAD is
+`seq` alone, cannot be retyped into one. A receiver of such a peer reports a clean end only for a Close record that
+authenticates and is next in turn. A `close_notify` alert, a Close without a record number, or a connection that ends
+first is a truncated stream. The sender gives the record up to 5 seconds to leave, so a receiver that is behind still gets it. Each side learns the other's version from the hellos, which the transcript covers.
+
+With a 6.0 peer an endpoint sends the `close_notify` alert, and a `close_notify`, a Close type or the end of the
+connection all mean closed. That close carries no authentication.
 
 An Alert is framed like any message and sent in the clear, not under the traffic key, both during the handshake
 and after it. Its payload is `level(1) || code(1) || len8 text || text`. Levels: `0x01` warning, `0x02` fatal.

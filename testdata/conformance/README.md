@@ -30,7 +30,7 @@ the SHA-256 of the canonical (compact) JSON with the `digest` field cleared.
   order, where `psk_fold_master_secret` is the same value as `key_schedule.master_secret`.
 - `wire_messages[]`: fixed message structs -> their exact encoded bytes.
 - `records[]`: a fixed traffic key + nonce prefix + sequence + plaintext -> the AEAD
-  ciphertext and the assembled Data record, per cipher suite. The ChaCha20-Poly1305
+  ciphertext, the assembled Data record and the Close record that follows it, per cipher suite. The ChaCha20-Poly1305
   record is absent under the FIPS build.
 
 ## Reproduction recipe
@@ -52,4 +52,5 @@ Seed and coin semantics:
   ML-KEM-768 encapsulation coins and the last 32 bytes the X25519 ephemeral scalar. That is the
   opposite order from CH-KEM-v1's `encap_seed` above.
 - The nonce in a record vector is `nonce_prefix || seq` (4 + 8 bytes); the AEAD AAD is
-  the 8-byte big-endian `seq`.
+  the 8-byte big-endian `seq`. `close_record` uses `seq + 1`, an empty plaintext and the
+  AAD `0x14 || seq + 1`.

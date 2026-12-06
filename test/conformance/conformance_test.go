@@ -93,6 +93,8 @@ type RecordVector struct {
 	Plaintext   string `json:"plaintext"`
 	Ciphertext  string `json:"ciphertext"`
 	DataRecord  string `json:"data_record"`
+	// CloseRecord is the 6.1 close record at Seq+1: an empty plaintext with AAD 0x14 || seq.
+	CloseRecord string `json:"close_record"`
 }
 
 // filled returns n bytes where b[i] = start+i (mod 256), a deterministic fixed input.
@@ -382,9 +384,23 @@ func recordVectors(t *testing.T) []RecordVector {
 		if err != nil {
 			t.Fatalf("EncodeData: %v", err)
 		}
+		closeAAD := make([]byte, 9)
+		closeAAD[0] = byte(protocol.MessageTypeClose)
+		binary.BigEndian.PutUint64(closeAAD[1:], seq+1)
+		binary.BigEndian.PutUint64(nonce[constants.DatagramNoncePrefixSize:], seq+1)
+		tag, err := aead.SealWithNonce(nonce, nil, closeAAD)
+		if err != nil {
+			t.Fatalf("SealWithNonce(close): %v", err)
+		}
+		closeRecord, err := protocol.NewCodec().EncodeData(seq+1, tag)
+		if err != nil {
+			t.Fatalf("EncodeData(close): %v", err)
+		}
+		closeRecord[0] = byte(protocol.MessageTypeClose)
 		out = append(out, RecordVector{
 			CipherSuite: uint16(cs), TrafficKey: hx(key), NoncePrefix: hx(prefix), Seq: seq,
 			Plaintext: hx(plaintext), Ciphertext: hx(ct), DataRecord: hx(record),
+			CloseRecord: hx(closeRecord),
 		})
 	}
 	return out

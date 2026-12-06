@@ -73,6 +73,9 @@ type Transport struct {
 	// closed), which a peer's close_notify alone must not skip.
 	closed   bool
 	released bool
+	// endErr, once set, is what later receives report: a stream cut short must not read as a
+	// clean close on the next call.
+	endErr   error
 	closedMu sync.RWMutex
 }
 
@@ -366,6 +369,9 @@ func useVectoredBatch(payloads [][]byte) bool {
 func (t *Transport) sealAndWriteBatch(payloads [][]byte) error {
 	t.writeMu.Lock()
 	defer t.writeMu.Unlock()
+	if err := t.checkClosed(); err != nil {
+		return err
+	}
 
 	if !useVectoredBatch(payloads) {
 		return t.sealAndWriteEach(payloads)
@@ -436,6 +442,10 @@ func (t *Transport) sealAndWriteEach(payloads [][]byte) error {
 func (t *Transport) sealAndWrite(data []byte) error {
 	t.writeMu.Lock()
 	defer t.writeMu.Unlock()
+	// Checked again under the lock: a Close may have written its notice while this waited.
+	if err := t.checkClosed(); err != nil {
+		return err
+	}
 	return t.sealAndWriteLocked(data)
 }
 
@@ -476,11 +486,13 @@ func (t *Transport) writeLocked(msg []byte) error {
 // Uses an iterative loop instead of recursion to prevent stack overflow
 // from malicious peers sending unbounded control messages (e.g. ping floods).
 //
-// Receive returns ErrTunnelClosed after the peer's close notice and also when the connection
-// ends without one. The close notice carries no authentication, so Receive cannot tell a
-// finished stream from one cut short. A message that must arrive whole needs its own
-// authenticated end marker, as the frames of quantum-tunnel forward have. A record that fails a
-// check, or is not the next one in turn, ends the tunnel with that cause.
+// Receive returns ErrTunnelClosed when the peer closed the tunnel and every record it sent
+// before that arrived. A connection that ends without that returns ErrTruncated, which also
+// matches ErrTunnelClosed, so check for it first. A reset or another transport error comes back
+// as itself, and never as a clean close. A clean end says the peer called Close, not
+// that its message is complete. A peer on protocol 6.0 sends no authenticated close, so with
+// one a cut stream reads as ErrTunnelClosed. A record that fails a check, or is not the next
+// one in turn, ends the tunnel with that cause.
 func (t *Transport) Receive() ([]byte, error) {
 	return t.ReceiveInto(nil)
 }
@@ -497,6 +509,10 @@ func (t *Transport) ReceiveInto(dst []byte) ([]byte, error) {
 
 		msg, msgType, err := t.readMessage()
 		if err != nil {
+			// The connection ended, between records or inside one, with no close record.
+			if t.peerSealsClose() && (errors.Is(err, qerrors.ErrTunnelClosed) || errors.Is(err, io.ErrUnexpectedEOF)) {
+				return dst, t.truncated()
+			}
 			// A timeout or a transport error is not a bad record; an impossible length is.
 			if errors.Is(err, qerrors.ErrMessageTooLarge) || errors.Is(err, qerrors.ErrInvalidMessage) {
 				t.abort()
@@ -520,8 +536,7 @@ func (t *Transport) ReceiveInto(dst []byte) ([]byte, error) {
 		case protocol.MessageTypePong:
 			continue
 		case protocol.MessageTypeClose:
-			t.markClosed()
-			return dst, qerrors.ErrTunnelClosed
+			return dst, t.handleClose(msg)
 		case protocol.MessageTypeRekey:
 			if err := t.handleRekey(msg); err != nil {
 				return dst, t.failRecord(err)
@@ -540,6 +555,9 @@ func (t *Transport) ReceiveInto(dst []byte) ([]byte, error) {
 func (t *Transport) checkClosed() error {
 	t.closedMu.RLock()
 	defer t.closedMu.RUnlock()
+	if t.endErr != nil {
+		return t.endErr
+	}
 	if t.closed {
 		return qerrors.ErrTunnelClosed
 	}
@@ -577,6 +595,10 @@ func (t *Transport) readMessage() ([]byte, protocol.MessageType, error) {
 func (t *Transport) handleAlert(msg []byte) ([]byte, error) {
 	level, code, desc, _ := t.codec.DecodeAlert(msg)
 	if code == protocol.AlertCodeCloseNotify {
+		// The alert is in the clear, so from a peer that seals its close it proves nothing.
+		if t.peerSealsClose() {
+			return nil, t.truncated()
+		}
 		t.markClosed()
 		return nil, qerrors.ErrTunnelClosed
 	}
@@ -584,17 +606,61 @@ func (t *Transport) handleAlert(msg []byte) ([]byte, error) {
 	return nil, t.failRecord(err)
 }
 
+// peerSealsClose reports whether the peer ends a stream with an authenticated close record.
+// Its version is part of the handshake transcript, so a relay cannot lower it.
+func (t *Transport) peerSealsClose() bool {
+	return t.session.Version.Minor >= 1
+}
+
+// handleClose accepts a close record. From a 6.1 peer it must authenticate and carry the next
+// sequence number, which also shows that no record before it is missing.
+func (t *Transport) handleClose(msg []byte) error {
+	if !t.peerSealsClose() {
+		t.markClosed()
+		return qerrors.ErrTunnelClosed
+	}
+	if len(msg) < protocol.HeaderSize+8 {
+		return t.truncated() // no number and no tag: the clear-text close of an older peer
+	}
+	seq := binary.BigEndian.Uint64(msg[protocol.HeaderSize:])
+	plaintext, err := t.session.decryptDataTo(nil, msg[protocol.HeaderSize+8:], seq, closeAAD(seq), t.nonceScratch[:])
+	if err == nil && len(plaintext) != 0 {
+		err = qerrors.ErrInvalidMessage
+	}
+	if err == nil {
+		err = t.acceptRecordSeq(seq)
+	}
+	if err != nil {
+		return t.failRecord(err)
+	}
+	t.markClosed()
+	return qerrors.ErrTunnelClosed
+}
+
+// truncated ends the tunnel for a stream that stopped without the peer's close record, and
+// makes later calls report the same. A close from this side that races the read wins.
+func (t *Transport) truncated() error {
+	t.closedMu.Lock()
+	defer t.closedMu.Unlock()
+	if t.closed {
+		if t.endErr != nil {
+			return t.endErr
+		}
+		return qerrors.ErrTunnelClosed
+	}
+	t.closed = true
+	t.endErr = qerrors.ErrTruncated
+	return t.endErr
+}
+
 // failRecord reports why a received record was refused and ends the tunnel. A stream delivers
 // records in order, so a refused one means tampering or a broken peer. Ending at the first one
 // also leaves an attacker one forgery attempt per tunnel.
 func (t *Transport) failRecord(err error) error {
-	t.closedMu.RLock()
-	closed := t.closed
-	t.closedMu.RUnlock()
-	if closed {
+	if ended := t.checkClosed(); ended != nil {
 		// A Close from this side raced the receive and took the cipher. That is the close, not a
 		// refused record, so it reports no protocol error.
-		return qerrors.ErrTunnelClosed
+		return ended
 	}
 	t.recordProtocolError(err)
 	t.abort()
@@ -604,7 +670,11 @@ func (t *Transport) failRecord(err error) error {
 // abort closes the tunnel without sending a close notice, so this end does not report a refused
 // record to the peer as a graceful close.
 func (t *Transport) abort() {
-	t.markClosed()
+	if t.peerSealsClose() {
+		_ = t.truncated()
+	} else {
+		t.markClosed()
+	}
 	_ = t.Close()
 }
 
@@ -712,17 +782,18 @@ func (t *Transport) Close() error {
 	t.closed = true
 	t.closedMu.Unlock()
 
-	// Send close notification alert with short timeout (best effort)
-	t.closedMu.RLock()
-	isEstablished := t.session.State() == SessionStateEstablished
-	t.closedMu.RUnlock()
-
-	if isEstablished && !peerClosed {
-		// Use a very short timeout for close notification to avoid blocking
-		_ = t.conn.SetWriteDeadline(time.Now().Add(100 * time.Millisecond))
-		msg := t.codec.EncodeAlert(protocol.AlertLevelWarning, protocol.AlertCodeCloseNotify, "connection closed")
+	// Send the close notice with a short timeout (best effort). A rekey in flight is still an
+	// open tunnel: without the notice the peer would report a cut stream.
+	state := t.session.State()
+	if (state == SessionStateEstablished || state == SessionStateRekeying) && !peerClosed {
+		// Bound the notice so Close returns. The deadline also frees a Send that is stuck on a
+		// stalled peer, and it is set again under the lock because that Send may have moved it.
+		// One end time for both keeps the whole wait within closeWait.
+		end := time.Now().Add(t.closeWait())
+		_ = t.conn.SetWriteDeadline(end)
 		t.writeMu.Lock()
-		_, _ = t.conn.Write(msg)
+		_ = t.conn.SetWriteDeadline(end)
+		t.writeCloseNotice()
 		t.writeMu.Unlock()
 	}
 
@@ -736,6 +807,29 @@ func (t *Transport) Close() error {
 	_ = t.conn.Close()
 
 	return nil
+}
+
+// closeWait is how long Close may spend on the notice. A peer that reads a sealed close treats
+// a lost one as a cut stream, so it gets the time crypto/tls gives close_notify: a receiver
+// that is behind must still get it. An older peer reads the end of the connection the same way
+// as the alert, so for it the wait stays short.
+func (t *Transport) closeWait() time.Duration {
+	if t.peerSealsClose() {
+		return 5 * time.Second
+	}
+	return 100 * time.Millisecond
+}
+
+// writeCloseNotice sends the close record to a peer that authenticates it, and the clear-text
+// alert to an older one. The caller holds writeMu, so the record takes its number in order.
+func (t *Transport) writeCloseNotice() {
+	if !t.peerSealsClose() {
+		_, _ = t.conn.Write(t.codec.EncodeAlert(protocol.AlertLevelWarning, protocol.AlertCodeCloseNotify, "connection closed"))
+		return
+	}
+	if frame, err := t.session.sealCloseFrame(); err == nil {
+		_, _ = t.conn.Write(frame)
+	}
 }
 
 // --- Rekey Protocol Methods ---
@@ -845,6 +939,9 @@ func (t *Transport) SendRekey() error {
 // cannot be resumed. Leaving the session marked as rekeying forever would make every later
 // SendRekey fail and the responder ignore later requests; closing it fails the same way for both.
 func (t *Transport) failRekey() {
+	if t.peerSealsClose() {
+		_ = t.truncated() // the peer closed nothing, so this must not read as a clean end
+	}
 	t.session.Close()
 	t.markClosed()
 }
