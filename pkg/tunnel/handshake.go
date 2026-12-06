@@ -36,6 +36,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"errors"
 	"io"
 
 	"github.com/sara-star-quant/quantum-go/internal/constants"
@@ -867,6 +868,9 @@ func writeEncryptedRecord(w io.Writer, ciphertext []byte) error {
 	return err
 }
 
+// errPeerAlert reports that the peer ended the handshake, most often over a wrong key.
+var errPeerAlert = errors.New("the peer rejected the handshake with an alert; check the key and identity")
+
 // readEncryptedRecord reads an encrypted record with length framing.
 func readEncryptedRecord(r io.Reader) ([]byte, error) {
 	// Read length prefix
@@ -878,6 +882,11 @@ func readEncryptedRecord(r io.Reader) ([]byte, error) {
 
 	// Sanity check on length
 	if length > protocol.MaxMessageSize {
+		// A peer that gives up on the handshake sends a plaintext alert frame, so its type
+		// byte arrives where the length should be. No record is that long.
+		if byte(length>>24) == byte(protocol.MessageTypeAlert) {
+			return nil, qerrors.NewProtocolError("handshake", errPeerAlert)
+		}
 		return nil, qerrors.ErrMessageTooLarge
 	}
 

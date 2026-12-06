@@ -51,7 +51,7 @@ With more than one client, give each its own identity and key (`--clients-file` 
 
 - `curl 127.0.0.1:9100/readyz` is 200 when the server is up and its keys are loaded. `/metrics` carries connection counts, refused handshakes and key-reload results; the series are listed in [Forward mode](FORWARD.md#running-it-unattended).
 - `--assurance-log FILE` records, per finished connection, the KEM suite, how the peers authenticated and whether the build ran in FIPS build mode. It holds no addresses.
-- A wrong key looks the same as no key from the client's side. If a client cannot connect, check the key and identity first. In 0.0.39 and earlier the server logs a wrong key as `protocol: message too large`.
+- A wrong key looks the same as no key from the client's side. If a client cannot connect, check the key and identity first. The server logs it as a handshake the peer rejected; 0.0.39 and earlier log `protocol: message too large`.
 
 ## Rotate and revoke
 

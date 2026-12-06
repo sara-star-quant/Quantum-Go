@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased][]
 
+### Fixed
+
+- A handshake that the peer rejects, a wrong key for example, logs that rejection instead of `message too large`.
+
 ### Docs
 
 - The pilot guide installs the binary under the name its commands use, points at the release binary while the container image does not allow anonymous pulls, plus it labels the throughput figure as the library's.
