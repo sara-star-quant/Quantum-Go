@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased][]
 
+### Docs
+
+- The pilot guide installs the binary under the name its commands use, points at the release binary while the container image does not allow anonymous pulls, plus it labels the throughput figure as the library's.
+
 ## [0.0.39][] - 2026-12-02
 
 **Theme:** A stream receiver now requires every record in turn. Up to 0.0.38 it accepted a deleted or reordered record as long as the sequence numbers stayed inside the replay window, which a party that relays the connection could use against stream integrity (GHSA-5w2q-7gcg-c7xp). The 0.0.38 notes said no advisory applied. That was wrong. The correction is below. A tunnel now ends at the first record that is not the next one. The flaw exposes no key or plaintext, and the datagram transport does not have it.

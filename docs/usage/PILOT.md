@@ -20,9 +20,10 @@ Download the archive for your platform from the [releases page](https://github.c
 sha256sum -c checksums-sha256.txt --ignore-missing   # macOS: shasum -a 256 -c checksums-sha256.txt --ignore-missing
 gh attestation verify quantum-tunnel-<version>-<os>-<arch>.tar.gz -R sara-star-quant/Quantum-Go
 tar -xzf quantum-tunnel-<version>-<os>-<arch>.tar.gz
+mv quantum-tunnel-<os>-<arch> quantum-tunnel
 ```
 
-The attestation names the release workflow and the tag. A container image is published too (`ghcr.io/sara-star-quant/quantum-go:<version>`).
+The attestation names the release workflow and the tag. On Windows the archive is a `.zip` and holds `quantum-tunnel-windows-amd64.exe`. The commands below assume the binary is on your `PATH`, for example after `sudo install quantum-tunnel /usr/local/bin/`. Use the release binary: the container image does not allow anonymous pulls yet.
 
 ## Two commands
 
@@ -50,7 +51,7 @@ With more than one client, give each its own identity and key (`--clients-file` 
 
 - `curl 127.0.0.1:9100/readyz` is 200 when the server is up and its keys are loaded. `/metrics` carries connection counts, refused handshakes and key-reload results; the series are listed in [Forward mode](FORWARD.md#running-it-unattended).
 - `--assurance-log FILE` records, per finished connection, the KEM suite, how the peers authenticated and whether the build ran in FIPS build mode. It holds no addresses.
-- A wrong key looks the same as no key from the client's side. If a client cannot connect, check the key and identity first.
+- A wrong key looks the same as no key from the client's side. If a client cannot connect, check the key and identity first. In 0.0.39 and earlier the server logs a wrong key as `protocol: message too large`.
 
 ## Rotate and revoke
 
@@ -62,7 +63,7 @@ Stop the forwarders and point the application back at the service's own address.
 
 ## Known limits
 
-TCP only. A single tunnel flow reaches about 10 to 18 Gbps on a 20 Gbps link; several flows fill it ([Performance](../PERFORMANCE.md)). The Kubernetes sidecar example in [Forward mode](FORWARD.md) is an illustration and has not been run in a cluster.
+TCP only. Forward mode has no published throughput figures yet. For scale, a single flow of the library underneath it reaches about 10 to 18 Gbps on a 20 Gbps link and several flows fill it ([Performance](../PERFORMANCE.md)). The Kubernetes sidecar example in [Forward mode](FORWARD.md) is an illustration and has not been run in a cluster.
 
 ## What we would like to hear
 

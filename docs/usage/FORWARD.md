@@ -83,7 +83,7 @@ A key file is refused when its group can write it or when others can touch it. U
 
 - **HTTP and gRPC:** point the client at `127.0.0.1:8080`. For gRPC use plaintext credentials on that local hop (`insecure.NewCredentials()`), or keep TLS inside the tunnel if you also want end-to-end certificates; the forwarders pass TLS bytes through unchanged.
 - **PostgreSQL:** connect to `127.0.0.1:5432` with `sslmode=disable` on the local hop, or keep TLS inside.
-- **Kubernetes sidecar** (an illustration; not tested in a cluster):
+- **Kubernetes sidecar** (an illustration; not tested in a cluster, and the image does not allow anonymous pulls yet, so build it from the repository and push it to your own registry):
 
   ```yaml
   spec:
