@@ -380,6 +380,12 @@ jobs:
           push: false
           tags: local/app:ci
           load: true
+          build-args: VERSION=0.0.0-ci
+
+      - name: Smoke test the image
+        run: |
+          docker run --rm local/app:ci version | tee version.log
+          grep -q "quantum-tunnel version v0.0.0-ci" version.log
 
       - name: Run the forward demo
         working-directory: examples/forward-demo

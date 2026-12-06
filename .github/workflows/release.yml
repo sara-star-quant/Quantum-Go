@@ -200,6 +200,9 @@ jobs:
       with:
         context: .
         push: true
+        build-args: |
+          VERSION=${{ steps.get_version.outputs.VERSION }}
+          GIT_COMMIT=${{ github.sha }}
         tags: |
           ${{ env.IMAGE }}:${{ steps.get_version.outputs.VERSION }}
           ${{ env.IMAGE }}:latest

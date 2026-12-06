@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased][]
 
+### Changed
+
+- The container image builds `FROM scratch`: the binary and the license files, no shell and no package manager. A script that ran a shell inside the image needs a debug container instead.
+- The container image reports its release version. Earlier images reported `0.0.4`.
+
 ### Fixed
 
 - A handshake that the peer rejects, a wrong key for example, logs that rejection instead of `message too large`.

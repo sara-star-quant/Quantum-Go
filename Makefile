@@ -219,7 +219,7 @@ release: clean build-all
 ## docker: Build Docker image
 docker:
 	@echo "Building Docker image..."
-	docker build -t quantum-go:$(VERSION) -t quantum-go:latest .
+	docker build --build-arg VERSION=$(VERSION) --build-arg GIT_COMMIT=$(GIT_COMMIT) -t quantum-go:$(VERSION) -t quantum-go:latest .
 	@echo "✓ Docker image built: quantum-go:$(VERSION)"
 
 # Hidden target for CI/CD

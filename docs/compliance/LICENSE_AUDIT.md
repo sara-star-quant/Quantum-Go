@@ -84,4 +84,4 @@ Every release now runs the scan (`license-scan` job in `.github/workflows/releas
 ## Residual items
 
 - Public disclosures are checked above; no counsel review has happened. Get an opinion before shipping a KEMTLS-style or other paper-derived design.
-- The published container image is built on Alpine and carries GPL-2.0 components that Quantum-Go does not use (busybox, apk-tools, alpine-baselayout), plus musl (MIT) and the CA bundle (MPL-2.0). It is distributed as an aggregate, not linked with Quantum-Go, and we do not modify those packages; corresponding source is available from Alpine for the pinned digest in the `Dockerfile`. Issue #205 moves the image to `FROM scratch`, which removes the aggregate.
+- The container image is built `FROM scratch` and holds the static binary and the license files. Images up to 0.0.39 were built on Alpine and carry GPL-2.0 components that Quantum-Go does not use (busybox, apk-tools, alpine-baselayout), plus musl (MIT) and the CA bundle (MPL-2.0), as an aggregate. Corresponding source is available from Alpine for the digest pinned in the `Dockerfile` of each tag.

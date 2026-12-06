@@ -4,9 +4,6 @@
 # Build stage
 FROM golang:1.26-alpine@sha256:a2012b4a1d1f9f7e9f44e0d39b805a901e856b1dd80b4e6ee4338db547050308 AS builder
 
-# Install build dependencies
-RUN apk add --no-cache git make
-
 # Set working directory
 WORKDIR /build
 
@@ -20,24 +17,18 @@ RUN go mod download
 COPY . .
 
 # Build binary
-ARG VERSION=0.0.4
-ARG BUILD_TIME
-ARG GIT_COMMIT
+ARG VERSION
+ARG BUILD_TIME=unknown
+ARG GIT_COMMIT=unknown
 
 RUN CGO_ENABLED=0 GOOS=linux go build \
     -ldflags "-X main.version=${VERSION} -X main.buildTime=${BUILD_TIME} -X main.gitCommit=${GIT_COMMIT} -s -w" \
     -o /quantum-tunnel \
     ./cmd/quantum-tunnel
 
-# Final stage
-FROM alpine:latest@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
-
-# Install ca-certificates for HTTPS
-RUN apk --no-cache add ca-certificates
-
-# Create non-root user
-RUN addgroup -g 1000 quantum && \
-    adduser -D -u 1000 -G quantum quantum
+# Final stage: the static binary and the license texts, nothing else. No shell, no package
+# manager, and no CA bundle because the binary makes no TLS client calls.
+FROM scratch
 
 # Copy binary from builder
 COPY --from=builder /quantum-tunnel /usr/local/bin/quantum-tunnel
@@ -45,11 +36,8 @@ COPY --from=builder /quantum-tunnel /usr/local/bin/quantum-tunnel
 # Ship the license, NOTICE, and third-party license texts the binary is built from
 COPY LICENSE NOTICE THIRD_PARTY_NOTICES.md /usr/share/licenses/quantum-go/
 
-# Set ownership
-RUN chown quantum:quantum /usr/local/bin/quantum-tunnel
-
-# Switch to non-root user
-USER quantum
+# Numeric non-root user: scratch has no /etc/passwd
+USER 1000:1000
 
 # Expose default port
 EXPOSE 8443
