@@ -10,6 +10,7 @@
 package tunnel
 
 import (
+	"cmp"
 	"context"
 	"encoding/binary"
 	"errors"
@@ -52,6 +53,9 @@ type Transport struct {
 	// every record.
 	nonceScratch [constants.AESNonceSize]byte
 
+	// pingUnanswered is set from a ping until a pong arrives.
+	pingUnanswered atomic.Bool
+
 	// rekeyKick is set while a rekey started from the receive path is being sent, so a burst
 	// of records starts one rekey and not one per record.
 	rekeyKick atomic.Bool
@@ -64,6 +68,7 @@ type Transport struct {
 	// Timeouts
 	readTimeout  time.Duration
 	writeTimeout time.Duration
+	linger       time.Duration // overrides closeLinger in tests
 
 	// Mutex for write operations
 	writeMu sync.Mutex
@@ -534,6 +539,7 @@ func (t *Transport) ReceiveInto(dst []byte) ([]byte, error) {
 			}
 			continue
 		case protocol.MessageTypePong:
+			t.pingUnanswered.Store(false)
 			continue
 		case protocol.MessageTypeClose:
 			return dst, t.handleClose(msg)
@@ -733,6 +739,7 @@ func (t *Transport) SendPing() error {
 	}
 	t.closedMu.RUnlock()
 
+	t.pingUnanswered.Store(true)
 	return t.writeFrame(t.encodePing())
 }
 
@@ -770,7 +777,19 @@ func (t *Transport) sendAlert(level protocol.AlertLevel, code protocol.AlertCode
 	return err
 }
 
-// Close gracefully closes the transport.
+// closeLinger bounds how long a closed transport keeps its socket for a record still due, and
+// maxLingering how many sockets wait like that at once.
+const (
+	closeLinger  = 30 * time.Second
+	maxLingering = 128
+)
+
+var lingering atomic.Int32
+
+// Close gracefully closes the transport and does not wait for the peer. When a rekey record or a
+// pong can still arrive, the socket stays open in the background until the peer closes, for 30
+// seconds at most and for 128 sockets at once; a program that exits within that time gives up the
+// protection. A Receive already blocked in another goroutine returns when the socket closes.
 func (t *Transport) Close() error {
 	t.closedMu.Lock()
 	if t.released {
@@ -784,6 +803,8 @@ func (t *Transport) Close() error {
 
 	// Send the close notice with a short timeout (best effort). A rekey in flight is still an
 	// open tunnel: without the notice the peer would report a cut stream.
+	linger := cmp.Or(t.linger, closeLinger)
+	halfClosed := false
 	state := t.session.State()
 	if (state == SessionStateEstablished || state == SessionStateRekeying) && !peerClosed {
 		// Bound the notice so Close returns. The deadline also frees a Send that is stuck on a
@@ -794,6 +815,8 @@ func (t *Transport) Close() error {
 		t.writeMu.Lock()
 		_ = t.conn.SetWriteDeadline(end)
 		t.writeCloseNotice()
+		// Half-close under the lock, so nothing follows the notice.
+		halfClosed = t.recordMayArrive(linger) && lingering.Load() < maxLingering && closeWrite(t.conn)
 		t.writeMu.Unlock()
 	}
 
@@ -803,10 +826,51 @@ func (t *Transport) Close() error {
 		t.session.observer.OnSessionEnd()
 	}
 
-	// Close the underlying connection
-	_ = t.conn.Close()
+	if halfClosed {
+		closeAfterPeer(t.conn, linger)
+	} else {
+		_ = t.conn.Close()
+	}
 
 	return nil
+}
+
+// recordMayArrive reports whether the peer can still send a record: it owes a pong or a rekey is
+// under way, or this side is the responder of a session old or worn enough for the initiator to
+// start a rekey while it reads what is still on the way.
+func (t *Transport) recordMayArrive(within time.Duration) bool {
+	s := t.session
+	if t.pingUnanswered.Load() || s.IsRekeyInProgress() {
+		return true
+	}
+	if s.Role != RoleResponder {
+		return false
+	}
+	s.mu.RLock()
+	age := time.Since(s.EstablishedAt)
+	s.mu.RUnlock()
+	return s.NeedsRekey() || age+within >= constants.MaxSessionDurationSeconds*time.Second
+}
+
+// closeWrite half-closes conn and reports whether it could.
+func closeWrite(conn net.Conn) bool {
+	cw, ok := conn.(interface{ CloseWrite() error })
+	return ok && cw.CloseWrite() == nil
+}
+
+// closeAfterPeer discards what the peer still sends and closes when the peer does, or after d.
+// Closing at once would answer a late record with a reset, which drops data the peer has not
+// received yet.
+func closeAfterPeer(conn net.Conn, d time.Duration) {
+	lingering.Add(1)                      // ponytail: checked then added, so a burst of closes can pass the cap by its own size
+	_ = conn.SetReadDeadline(time.Time{}) // a read timeout left by Receive must not cut this short
+	limit := time.AfterFunc(d, func() { _ = conn.Close() })
+	go func() {
+		_, _ = io.Copy(io.Discard, conn)
+		limit.Stop()
+		_ = conn.Close()
+		lingering.Add(-1)
+	}()
 }
 
 // closeWait is how long Close may spend on the notice. A peer that reads a sealed close treats
@@ -1613,6 +1677,14 @@ type rateLimitedConn struct {
 	limiter   *IPRateLimiter
 	ip        string
 	closeOnce sync.Once
+}
+
+// CloseWrite passes the half-close through, which embedding net.Conn alone would hide.
+func (c *rateLimitedConn) CloseWrite() error {
+	if cw, ok := c.Conn.(interface{ CloseWrite() error }); ok {
+		return cw.CloseWrite()
+	}
+	return errors.ErrUnsupported
 }
 
 // Close closes the connection and releases the IP rate limit token.

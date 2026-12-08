@@ -329,6 +329,11 @@ first is a truncated stream. The sender gives the record up to 5 seconds to leav
 With a 6.0 peer an endpoint sends the `close_notify` alert, and a `close_notify`, a Close type or the end of the
 connection all mean closed. That close carries no authentication.
 
+A rekey record or a pong can arrive after the sender closed. Closing the socket on it would reset the connection and drop
+data still on the way. So when a rekey or a ping is unanswered, or when the responder's session is due for one within 30
+seconds, `Close` half-closes the connection after the notice, discards what arrives and closes when the peer does,
+after 30 seconds at most. At most 128 sockets wait like this at once; past that `Close` closes at once.
+
 An Alert is framed like any message and sent in the clear, not under the traffic key, both during the handshake
 and after it. Its payload is `level(1) || code(1) || len8 text || text`. Levels: `0x01` warning, `0x02` fatal.
 Codes: `0x01` unexpected message, `0x02` bad ciphertext, `0x03` handshake failure, `0x04` unsupported version,

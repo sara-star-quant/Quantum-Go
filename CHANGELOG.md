@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A stream `Close` no longer drops data the peer has not received when a rekey record or a pong arrives late, as after a transfer on a session older than an hour. In that case the socket stays open in the background until the peer closes, for 30 seconds and 128 sockets at most, and keeps its per-IP connection slot until then.
 - `forward` no longer blames the key when a peer leaves before the handshake finishes, such as a client that gave up waiting or a port probe. It logs `handshake not finished` for those and keeps `handshake refused` for the rest.
 
 ## [0.0.40][] - 2026-12-07
