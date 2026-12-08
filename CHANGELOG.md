@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased][]
 
+### Docs
+
+- State where a stream can still lose data after `Close`: a rekey or ping the application starts itself, or a receiver more than 30 seconds behind.
+
 ## [0.0.41][] - 2026-12-08
 
 **Theme:** A transfer no longer arrives short when a rekey lands near its end. Up to 0.0.40, closing on a late rekey record or pong reset the connection and dropped data still in flight, while an uploading application saw no error. Upgrade both ends, since either one can close first. The wire format does not change. No advisory applies: nothing leaks and the receiver sees a reset, never a false end.

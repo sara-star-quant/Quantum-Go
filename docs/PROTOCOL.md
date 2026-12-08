@@ -334,6 +334,10 @@ data still on the way. So when a rekey or a ping is unanswered, or when the resp
 seconds, `Close` half-closes the connection after the notice, discards what arrives and closes when the peer does,
 after 30 seconds at most. At most 128 sockets wait like this at once; past that `Close` closes at once.
 
+This covers the records a side can foresee. A rekey or a ping the other application starts by itself can still reach a
+closed socket, as can a rekey record when the receiver falls more than 30 seconds behind the close. The connection then
+resets and the receiver gets an error with less than was sent, while the sender may have seen none.
+
 An Alert is framed like any message and sent in the clear, not under the traffic key, both during the handshake
 and after it. Its payload is `level(1) || code(1) || len8 text || text`. Levels: `0x01` warning, `0x02` fatal.
 Codes: `0x01` unexpected message, `0x02` bad ciphertext, `0x03` handshake failure, `0x04` unsupported version,

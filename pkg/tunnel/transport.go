@@ -730,7 +730,8 @@ func (t *Transport) acceptRecordSeq(seq uint64) error {
 	return nil
 }
 
-// SendPing sends a keepalive ping.
+// SendPing sends a keepalive ping. A ping that reaches a peer which has already closed resets the
+// connection and drops data still on the way.
 func (t *Transport) SendPing() error {
 	t.closedMu.RLock()
 	if t.closed {
@@ -955,7 +956,8 @@ func (t *Transport) handleRekey(msg []byte) error {
 	return nil
 }
 
-// SendRekey initiates a rekey operation (called by initiator).
+// SendRekey initiates a rekey operation (called by initiator). Send and Receive start one when it is
+// due. One you start early can reach a peer which has already closed, with the same loss as a late ping.
 func (t *Transport) SendRekey() error {
 	t.closedMu.RLock()
 	if t.closed {
