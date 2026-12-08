@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased][]
 
+### Fixed
+
+- `forward` no longer blames the key when a peer leaves before the handshake finishes, such as a client that gave up waiting or a port probe. It logs `handshake not finished` for those and keeps `handshake refused` for the rest.
+
 ## [0.0.40][] - 2026-12-07
 
 **Theme:** A stream receiver can now tell a finished stream from a cut one. Up to 0.0.39 the close notice carried no authentication, so a party on the path could end a stream early and have it pass as complete. Protocol 6.1 seals the close under the session key. Both ends must run 0.0.40 for that, while mixed versions keep working as before. Check the upgrade notes if you match `ErrTunnelClosed` or run a shell inside the container image.

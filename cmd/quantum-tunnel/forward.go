@@ -64,24 +64,34 @@ func isAcceptFailure(err error) bool {
 	return errors.As(err, &op) && op.Op == "accept"
 }
 
-// refusalLog logs refused handshakes at most once a second and counts the rest, so a flood
-// the rate limits are absorbing does not become a flood of log lines.
+// refusalLog logs failed handshakes at most once a second and counts the rest, so a flood
+// the rate limits are absorbing does not become a flood of log lines. A peer that left is
+// throttled apart from a refusal, so a burst of probes cannot swallow a wrong key.
 type refusalLog struct {
+	refused, left logThrottle
+}
+
+type logThrottle struct {
 	last       time.Time
 	suppressed int
 }
 
 func (r *refusalLog) note(logf func(string, ...any), err error) {
-	if time.Since(r.last) < time.Second {
-		r.suppressed++
+	th, what := &r.refused, "handshake refused (a wrong PSK or key, a rate limit, or a peer that is not a tunnel client)"
+	// A wrong key or pin arrives as an alert from the client, never as a bare end of connection.
+	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, syscall.ECONNRESET) || errors.Is(err, syscall.EPIPE) {
+		th, what = &r.left, "handshake not finished: the peer closed the connection first (it gave up waiting, only probed the port, or the network cut)"
+	}
+	if time.Since(th.last) < time.Second {
+		th.suppressed++
 		return
 	}
-	if r.suppressed > 0 {
-		logf("handshake refused (a wrong PSK or key, a rate limit, or a peer that is not a tunnel client): %v (and %d more in the last second)", err, r.suppressed)
+	if th.suppressed > 0 {
+		logf("%s: %v (and %d more in the last second)", what, err, th.suppressed)
 	} else {
-		logf("handshake refused (a wrong PSK or key, a rate limit, or a peer that is not a tunnel client): %v", err)
+		logf("%s: %v", what, err)
 	}
-	r.last, r.suppressed = time.Now(), 0
+	th.last, th.suppressed = time.Now(), 0
 }
 
 // liveSession is an open server-side connection that proved a PSK: its identity, the fingerprint
