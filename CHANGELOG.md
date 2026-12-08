@@ -7,9 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased][]
 
+## [0.0.41][] - 2026-12-08
+
+**Theme:** A transfer no longer arrives short when a rekey lands near its end. Up to 0.0.40, closing on a late rekey record or pong reset the connection and dropped data still in flight, while an uploading application saw no error. Upgrade both ends, since either one can close first. The wire format does not change. No advisory applies: nothing leaks and the receiver sees a reset, never a false end.
+
+### Upgrade notes
+
+- `Close` on a stream can leave its socket open in the background for up to 30 seconds when a record is still due. A test that counts open sockets or goroutines right after `Close` may need to wait.
+- A log match on `handshake refused` stops catching peers that left before the handshake finished. Match `handshake not finished` as well to keep counting them from the log.
+
 ### Fixed
 
-- A stream `Close` no longer drops data the peer has not received when a rekey record or a pong arrives late, as after a transfer on a session older than an hour. In that case the socket stays open in the background until the peer closes, for 30 seconds and 128 sockets at most, and keeps its per-IP connection slot until then.
+- A stream `Close` no longer drops data the peer has not received when a rekey record or a pong arrives late, as after a transfer on a session older than an hour. In that case the socket stays open in the background until the peer closes, for 30 seconds and 128 sockets at most. It keeps its per-IP connection slot until then.
 - `forward` no longer blames the key when a peer leaves before the handshake finishes, such as a client that gave up waiting or a port probe. It logs `handshake not finished` for those and keeps `handshake refused` for the rest.
 
 ## [0.0.40][] - 2026-12-07
@@ -843,7 +852,8 @@ Benchmark results (Apple Silicon M1 Pro, Go 1.26):
 - Basic tunnel API
 - Unit tests for crypto primitives
 
-[Unreleased]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.40...HEAD
+[Unreleased]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.41...HEAD
+[0.0.41]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.40...v0.0.41
 [0.0.40]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.39...v0.0.40
 [0.0.39]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.38...v0.0.39
 [0.0.38]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.37...v0.0.38
