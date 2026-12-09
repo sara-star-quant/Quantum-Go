@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased][]
 
+### Fixed
+
+- `forward` no longer drops the tail of a download when the client takes it more than 30 seconds late on a session that is due for a rekey. The server now waits for the client to close, so it holds its connection slot until then. An upload keeps the 30 second limit.
+
 ### Docs
 
 - State where a stream can still lose data after `Close`: a rekey or ping the application starts itself, or a receiver more than 30 seconds behind.

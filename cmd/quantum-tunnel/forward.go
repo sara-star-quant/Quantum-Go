@@ -451,8 +451,13 @@ func pipe(conn net.Conn, t *tunnel.Tunnel, idle time.Duration) (sent, recv int64
 
 	// Both directions end with an EOF frame. The tunnel keeps being read after the peer's EOF
 	// so rekeys and the close alert still get processed; the pair ends when both EOFs are done.
+	// The server finishes first when it sends a download, and the client may still send a rekey
+	// or a ping while it takes the tail. A close now would reset that connection and drop the
+	// tail, so the server waits for the client to close. The client closes at once, so the wait
+	// ends with the data delivered; the idle timeout covers a client that never does.
+	waitForPeer := t.Session().Role == tunnel.RoleResponder
 	halfDone := func() {
-		if halves.Add(1) == 2 {
+		if halves.Add(1) == 2 && !waitForPeer {
 			abort()
 		}
 	}
