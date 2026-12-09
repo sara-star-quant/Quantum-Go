@@ -456,10 +456,26 @@ func pipe(conn net.Conn, t *tunnel.Tunnel, idle time.Duration) (sent, recv int64
 	// tail, so the server waits for the client to close. The client closes at once, so the wait
 	// ends with the data delivered; the idle timeout covers a client that never does.
 	waitForPeer := t.Session().Role == tunnel.RoleResponder
+	// The client does the same for its own rekey: an upload can end before the server has read
+	// the request, and the answer would reset a closed connection and drop what is unread.
 	halfDone := func() {
-		if halves.Add(1) == 2 && !waitForPeer {
-			abort()
+		if halves.Add(1) != 2 || waitForPeer {
+			return
 		}
+		if !t.Session().IsRekeyInProgress() {
+			abort()
+			return
+		}
+		go func() {
+			for t.Session().IsRekeyInProgress() {
+				select {
+				case <-finished:
+					return
+				case <-time.After(50 * time.Millisecond):
+				}
+			}
+			abort()
+		}()
 	}
 	var wg sync.WaitGroup
 	wg.Add(2)
