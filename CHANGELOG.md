@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased][]
 
+## [0.0.42][] - 2026-12-10
+
+**Theme:** A `forward` transfer no longer ends short when the receiving side is slow to finish, in either direction. The download fix lives in the server and the upload fix in the client, so upgrade the end that matters for your traffic. The wire format does not change. No advisory applies: nothing leaks and the receiver sees a reset, never a false end.
+
+### Upgrade notes
+
+- A `forward` server keeps a finished connection open until the client closes it, so a slow client holds a `--max-conns` and per-IP slot longer than before. `--idle-timeout` and `--max-lifetime` bound the wait.
+
 ### Fixed
 
 - `forward` no longer drops the tail of a download when the client takes it more than 30 seconds late on a session that is due for a rekey. The server now waits for the client to close, so it holds its connection slot until then.
@@ -861,7 +869,8 @@ Benchmark results (Apple Silicon M1 Pro, Go 1.26):
 - Basic tunnel API
 - Unit tests for crypto primitives
 
-[Unreleased]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.41...HEAD
+[Unreleased]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.42...HEAD
+[0.0.42]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.41...v0.0.42
 [0.0.41]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.40...v0.0.41
 [0.0.40]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.39...v0.0.40
 [0.0.39]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.38...v0.0.39
