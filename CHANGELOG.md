@@ -9,34 +9,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.42][] - 2026-12-10
 
-**Theme:** A `forward` transfer no longer ends short when the receiving side is slow to finish, in either direction. The download fix lives in the server and the upload fix in the client, so upgrade the end that matters for your traffic. The wire format does not change. No advisory applies: nothing leaks and the receiver sees a reset, never a false end.
+**Theme:** `forward` no longer cuts off the end of a transfer when the receiver is slow to finish. Upgrade the server for downloads, the client for uploads. No wire change, no advisory.
 
 ### Upgrade notes
 
-- A `forward` server keeps a finished connection open until the client closes it, so a slow client holds a `--max-conns` and per-IP slot longer than before. `--idle-timeout` and `--max-lifetime` bound the wait.
+- A finished `forward` connection keeps its `--max-conns` and per-IP slot until the client closes. `--idle-timeout` and `--max-lifetime` bound it.
 
 ### Fixed
 
-- `forward` no longer drops the tail of a download when the client takes it more than 30 seconds late on a session that is due for a rekey. The server now waits for the client to close, so it holds its connection slot until then.
-- `forward` no longer drops the tail of an upload when the server reads the client's rekey late. The client keeps the tunnel open until the server answers its rekey. `--idle-timeout` bounds the wait.
+- Downloads: the server waits for the client to close, so a client more than 30 seconds late still gets all data.
+- Uploads: the client waits for the server's rekey answer before closing. `--idle-timeout` bounds the wait.
 
 ### Docs
 
-- State where a stream can still lose data after `Close`: a rekey or ping the application starts itself, or a receiver more than 30 seconds behind.
+- Document where `Close` can still lose data: a rekey or ping the application starts, or a receiver more than 30 seconds behind.
 
 ## [0.0.41][] - 2026-12-08
 
-**Theme:** A transfer no longer arrives short when a rekey lands near its end. Up to 0.0.40, closing on a late rekey record or pong reset the connection and dropped data still in flight, while an uploading application saw no error. Upgrade both ends, since either one can close first. The wire format does not change. No advisory applies: nothing leaks and the receiver sees a reset, never a false end.
+**Theme:** Transfers no longer arrive short when a rekey lands near their end. Upgrade both ends. No wire change, no advisory.
 
 ### Upgrade notes
 
-- `Close` on a stream can leave its socket open in the background for up to 30 seconds when a record is still due. A test that counts open sockets or goroutines right after `Close` may need to wait.
-- A log match on `handshake refused` stops catching peers that left before the handshake finished. Match `handshake not finished` as well to keep counting them from the log.
+- `Close` can hold a socket open for up to 30 seconds. Tests that count sockets or goroutines after `Close` must wait.
+- Log filters on `handshake refused` must also match `handshake not finished`.
 
 ### Fixed
 
-- A stream `Close` no longer drops data the peer has not received when a rekey record or a pong arrives late, as after a transfer on a session older than an hour. In that case the socket stays open in the background until the peer closes, for 30 seconds and 128 sockets at most. It keeps its per-IP connection slot until then.
-- `forward` no longer blames the key when a peer leaves before the handshake finishes, such as a client that gave up waiting or a port probe. It logs `handshake not finished` for those and keeps `handshake refused` for the rest.
+- `Close` keeps the socket open while a rekey record or pong may still arrive, so the peer receives all data. Limits: 30 seconds, 128 sockets, per-IP slot held.
+- `forward` logs `handshake not finished`, not `handshake refused`, for peers that leave before the handshake ends.
 
 ## [0.0.40][] - 2026-12-07
 
