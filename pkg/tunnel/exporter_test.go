@@ -132,6 +132,50 @@ func TestExportKeyingMaterialFailsAfterClose(t *testing.T) {
 	}
 }
 
+// A PSK changes the master secret, so the peers still agree and the value differs from a run
+// without one.
+func TestExportKeyingMaterialFollowsThePSKFold(t *testing.T) {
+	psk := bytes.Repeat([]byte{0xAB}, 32)
+	id := []byte("edge-01")
+	c, s, err := dialDgramPSK(t, 11, psk, id, psk, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	x, y := exportBoth(t, c, s, "app", nil, 32)
+	if !bytes.Equal(x, y) {
+		t.Fatalf("PSK peers disagree: %x vs %x", x, y)
+	}
+	other, _ := datagramSessionPair(t)
+	z, err := other.ExportKeyingMaterial("app", nil, 32)
+	if err != nil || bytes.Equal(x, z) {
+		t.Fatalf("a PSK session exports like a plain one (err %v)", err)
+	}
+}
+
+// An export that races Close and a rekey returns a value or an error, never a torn secret.
+// Run under -race.
+func TestExportKeyingMaterialRacesCloseAndRekey(t *testing.T) {
+	ci, ri := datagramSessionPair(t)
+	want, err := ci.ExportKeyingMaterial("app", nil, 32)
+	if err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for range 200 {
+			got, err := ci.ExportKeyingMaterial("app", nil, 32)
+			if err == nil && !bytes.Equal(got, want) {
+				t.Errorf("export changed mid-session: %x", got)
+				return
+			}
+		}
+	}()
+	_, _ = ri.ExportKeyingMaterial("app", nil, 32)
+	ci.Close()
+	<-done
+}
+
 func (s *Session) masterIs(b []byte) bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

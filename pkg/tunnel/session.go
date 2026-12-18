@@ -777,8 +777,11 @@ func (s *Session) setExporterSecret(masterSecret []byte) error {
 // ExportKeyingMaterial returns n bytes both peers derive from this session and nobody else can.
 // An application feeds them into its own authentication, so credentials sent over one tunnel
 // are useless on another. Equal label and context give equal bytes on both ends. Any other label,
-// context or length gives unrelated bytes. The value stays the same across rekeys. The label
-// must not be empty.
+// context or length gives unrelated bytes. The value stays the same across rekeys, so it has no
+// forward secrecy beyond the first session keys. Call it after the handshake returns. Pick a label
+// that names your application, such as "example.com/app auth v1". A nil and an empty context give
+// the same bytes. The label must not be empty. The length n is at most 1 MiB. Compare exported values
+// with crypto/subtle.ConstantTimeCompare.
 func (s *Session) ExportKeyingMaterial(label string, context []byte, n int) ([]byte, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

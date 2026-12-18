@@ -256,8 +256,9 @@ An application binds its own authentication to the tunnel with an exporter. The 
 handshake. An export of `n` bytes is
 `KDF( "CH-KEM-Tunnel-Exporter", [ exporter_secret, label, context, n as uint32 ], n )` with a non-empty
 label. The length is an input, so a short export is never a prefix of a longer one. The exporter secret does
-not change at a rekey, so a value bound earlier stays valid for the life of the session. Both transports
-use it unchanged.
+not change at a rekey, so a value bound earlier stays valid for the life of the session. An exported
+value has no forward secrecy beyond the first session keys. A nil and an empty context give the same bytes.
+Both transports use it unchanged.
 
 ### 5.5 Optional authentication (opt-in)
 
