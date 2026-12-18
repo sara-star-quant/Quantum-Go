@@ -56,15 +56,6 @@ func safeUint32(n int) (uint32, bool) {
 //	)
 //
 // Length prefixes are 4-byte big-endian integers to ensure unambiguous parsing.
-//
-// Parameters:
-//   - domain: Domain separation string (prevents cross-protocol attacks)
-//   - input: Secret input material to derive from
-//   - outputLen: Desired output length in bytes
-//
-// Returns:
-//   - derived: The derived key material
-//   - error: Non-nil if parameters are invalid
 func DeriveKey(domain string, input []byte, outputLen int) ([]byte, error) {
 	if outputLen <= 0 || outputLen > 1<<20 { // Max 1MB
 		return nil, qerrors.NewCryptoError("DeriveKey", qerrors.ErrInvalidKeySize)
@@ -84,18 +75,15 @@ func DeriveKey(domain string, input []byte, outputLen int) ([]byte, error) {
 	h := sha3.NewSHAKE256()
 	lenBuf := make([]byte, 4)
 
-	// Write domain separator with length prefix
 	// Note: sha3.ShakeHash.Write never returns an error (in-memory operation)
 	binary.BigEndian.PutUint32(lenBuf, domainLen)
 	_, _ = h.Write(lenBuf)
 	_, _ = h.Write(domainBytes)
 
-	// Write input with length prefix
 	binary.BigEndian.PutUint32(lenBuf, inputLen)
 	_, _ = h.Write(lenBuf)
 	_, _ = h.Write(input)
 
-	// Extract output
 	output := make([]byte, outputLen)
 	_, _ = h.Read(output) // SHAKE256.Read never fails
 
@@ -109,15 +97,6 @@ func DeriveKey(domain string, input []byte, outputLen int) ([]byte, error) {
 //   - ML-KEM shared secret
 //   - Transcript hash
 //   - Context info
-//
-// Parameters:
-//   - domain: Domain separation string
-//   - inputs: Multiple input values to combine
-//   - outputLen: Desired output length in bytes
-//
-// Returns:
-//   - derived: The derived key material
-//   - error: Non-nil if parameters are invalid
 func DeriveKeyMultiple(domain string, inputs [][]byte, outputLen int) ([]byte, error) {
 	if outputLen <= 0 || outputLen > 1<<20 {
 		return nil, qerrors.NewCryptoError("DeriveKeyMultiple", qerrors.ErrInvalidKeySize)
@@ -137,17 +116,14 @@ func DeriveKeyMultiple(domain string, inputs [][]byte, outputLen int) ([]byte, e
 	h := sha3.NewSHAKE256()
 	lenBuf := make([]byte, 4)
 
-	// Write domain separator with length prefix
 	// Note: sha3.ShakeHash.Write never returns an error (in-memory operation)
 	binary.BigEndian.PutUint32(lenBuf, domainLen)
 	_, _ = h.Write(lenBuf)
 	_, _ = h.Write(domainBytes)
 
-	// Write number of inputs
 	binary.BigEndian.PutUint32(lenBuf, inputsCount)
 	_, _ = h.Write(lenBuf)
 
-	// Write each input with length prefix
 	for _, input := range inputs {
 		inputLen, ok := safeUint32(len(input))
 		if !ok {
@@ -158,7 +134,6 @@ func DeriveKeyMultiple(domain string, inputs [][]byte, outputLen int) ([]byte, e
 		_, _ = h.Write(input)
 	}
 
-	// Extract output
 	output := make([]byte, outputLen)
 	_, _ = h.Read(output) // SHAKE256.Read never fails
 
@@ -176,17 +151,10 @@ func DeriveKeyMultiple(domain string, inputs [][]byte, outputLen int) ([]byte, e
 //   - 128-bit collision resistance
 //   - Binding: changes to any transcript component change the hash
 //   - Non-malleability: prevents transcript manipulation attacks
-//
-// Parameters:
-//   - components: Ordered list of transcript components
-//
-// Returns:
-//   - hash: 32-byte transcript hash
 func TranscriptHash(components ...[]byte) ([]byte, error) {
 	h := sha3.New256()
 	lenBuf := make([]byte, 4)
 
-	// Write number of components
 	// Note: sha3.Hash.Write never returns an error (in-memory operation)
 	// Components count is bounded by protocol (typically 3-5 items)
 	componentsCount, ok := safeUint32(len(components))
@@ -196,7 +164,6 @@ func TranscriptHash(components ...[]byte) ([]byte, error) {
 	binary.BigEndian.PutUint32(lenBuf, componentsCount)
 	_, _ = h.Write(lenBuf)
 
-	// Write each component with length prefix
 	// Component sizes are bounded by protocol message limits
 	for _, component := range components {
 		componentLen, ok := safeUint32(len(component))
@@ -224,15 +191,6 @@ func TranscriptHash(components ...[]byte) ([]byte, error) {
 //   - Transcript binding changes the key when any bound value changes (C-19); it detects
 //     tampering only when the peer is authenticated
 //   - Domain separation prevents cross-protocol attacks
-//
-// Parameters:
-//   - x25519Secret: 32-byte X25519 shared secret
-//   - mlkemSecret: 32-byte ML-KEM shared secret
-//   - transcriptHash: 32-byte hash of the handshake transcript
-//
-// Returns:
-//   - sharedSecret: 32-byte final shared secret
-//   - error: Non-nil if inputs are invalid
 func DeriveCHKEMSecret(x25519Secret, mlkemSecret, transcriptHash []byte) ([]byte, error) {
 	if len(x25519Secret) != constants.X25519SharedSecretSize {
 		return nil, qerrors.NewCryptoError("DeriveCHKEMSecret", qerrors.ErrInvalidKeySize)
@@ -258,14 +216,6 @@ func DeriveCHKEMSecret(x25519Secret, mlkemSecret, transcriptHash []byte) ([]byte
 //   - Responder write key (32 bytes)
 //   - Initiator write IV (12 bytes)
 //   - Responder write IV (12 bytes)
-//
-// Parameters:
-//   - masterSecret: The CH-KEM shared secret
-//
-// Returns:
-//   - initiatorKey, responderKey: 32-byte encryption keys
-//   - initiatorIV, responderIV: 12-byte IVs for AEAD
-//   - error: Non-nil if derivation fails
 func DeriveHandshakeKeys(masterSecret []byte) (initiatorKey, responderKey, initiatorIV, responderIV []byte, err error) {
 	if len(masterSecret) != constants.CHKEMSharedSecretSize {
 		return nil, nil, nil, nil, qerrors.NewCryptoError("DeriveHandshakeKeys", qerrors.ErrInvalidKeySize)
@@ -297,13 +247,6 @@ func DeriveHandshakeKeys(masterSecret []byte) (initiatorKey, responderKey, initi
 //
 // Similar to handshake keys but uses a different domain separator
 // to ensure traffic keys are independent from handshake keys.
-//
-// Parameters:
-//   - masterSecret: The CH-KEM shared secret
-//
-// Returns:
-//   - initiatorKey, responderKey: 32-byte encryption keys
-//   - error: Non-nil if derivation fails
 func DeriveTrafficKeys(masterSecret []byte) (initiatorKey, responderKey []byte, err error) {
 	if len(masterSecret) != constants.CHKEMSharedSecretSize {
 		return nil, nil, qerrors.NewCryptoError("DeriveTrafficKeys", qerrors.ErrInvalidKeySize)
@@ -330,13 +273,6 @@ func DeriveTrafficKeys(masterSecret []byte) (initiatorKey, responderKey []byte, 
 // are derived from the master secret under a distinct domain separator, split by
 // role exactly like DeriveTrafficKeys: the initiator seals with initiatorPrefix
 // and opens with responderPrefix, and vice versa.
-//
-// Parameters:
-//   - masterSecret: The CH-KEM shared secret
-//
-// Returns:
-//   - initiatorPrefix, responderPrefix: DatagramNoncePrefixSize-byte prefixes
-//   - error: Non-nil if derivation fails
 func DeriveDatagramNoncePrefixes(masterSecret []byte) (initiatorPrefix, responderPrefix []byte, err error) {
 	if len(masterSecret) != constants.CHKEMSharedSecretSize {
 		return nil, nil, qerrors.NewCryptoError("DeriveDatagramNoncePrefixes", qerrors.ErrInvalidKeySize)
@@ -363,13 +299,6 @@ func DeriveDatagramNoncePrefixes(masterSecret []byte) (initiatorPrefix, responde
 // prefix. Derived from the master secret under a stream-specific domain separator
 // and split by role: the initiator seals with initiatorPrefix and opens with
 // responderPrefix, and vice versa.
-//
-// Parameters:
-//   - masterSecret: The CH-KEM shared secret
-//
-// Returns:
-//   - initiatorPrefix, responderPrefix: DatagramNoncePrefixSize-byte prefixes
-//   - error: Non-nil if derivation fails
 func DeriveStreamNoncePrefixes(masterSecret []byte) (initiatorPrefix, responderPrefix []byte, err error) {
 	if len(masterSecret) != constants.CHKEMSharedSecretSize {
 		return nil, nil, qerrors.NewCryptoError("DeriveStreamNoncePrefixes", qerrors.ErrInvalidKeySize)
@@ -401,14 +330,6 @@ func DeriveStreamNoncePrefixes(masterSecret []byte) (initiatorPrefix, responderP
 // 1. Derive new secret from current master secret + additional entropy
 // 2. Use new secret to derive fresh traffic keys
 // 3. Zeroize old keys
-//
-// Parameters:
-//   - currentSecret: The current master secret
-//   - additionalData: Additional entropy (e.g., timestamp, counter)
-//
-// Returns:
-//   - newSecret: New 32-byte master secret
-//   - error: Non-nil if derivation fails
 func DeriveRekeySecret(currentSecret, additionalData []byte) ([]byte, error) {
 	if len(currentSecret) != constants.CHKEMSharedSecretSize {
 		return nil, qerrors.NewCryptoError("DeriveRekeySecret", qerrors.ErrInvalidKeySize)
@@ -430,14 +351,6 @@ func DeriveRekeySecret(currentSecret, additionalData []byte) ([]byte, error) {
 // a different master secret and the Finished MAC fails closed. The ephemeral
 // secret remains a mandatory input, so forward secrecy is preserved: a later
 // static-key compromise does not expose past sessions.
-//
-// Parameters:
-//   - ephemeralSecret: The ephemeral CH-KEM master secret (32 bytes)
-//   - staticSecret: The static-key authentication secret (32 bytes)
-//
-// Returns:
-//   - newSecret: New 32-byte master secret
-//   - error: Non-nil if either input is the wrong size
 func DeriveAuthenticatedSecret(ephemeralSecret, staticSecret []byte) ([]byte, error) {
 	if len(ephemeralSecret) != constants.CHKEMSharedSecretSize {
 		return nil, qerrors.NewCryptoError("DeriveAuthenticatedSecret", qerrors.ErrInvalidKeySize)
@@ -457,14 +370,6 @@ func DeriveAuthenticatedSecret(ephemeralSecret, staticSecret []byte) ([]byte, er
 // authentication. Only peers that hold the same PSK derive a matching secret, so
 // a wrong or absent PSK surfaces as a Finished MAC failure. The ephemeral secret
 // stays a mandatory input, so forward secrecy holds even if the PSK later leaks.
-//
-// Parameters:
-//   - masterSecret: The current master secret (32 bytes)
-//   - psk: The pre-shared key (PSKSize bytes)
-//
-// Returns:
-//   - newSecret: New 32-byte master secret
-//   - error: Non-nil if either input is the wrong size
 func DerivePSKSecret(masterSecret, psk []byte) ([]byte, error) {
 	if len(masterSecret) != constants.CHKEMSharedSecretSize {
 		return nil, qerrors.NewCryptoError("DerivePSKSecret", qerrors.ErrInvalidKeySize)
