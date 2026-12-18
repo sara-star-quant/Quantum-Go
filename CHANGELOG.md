@@ -7,9 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased][]
 
+## [0.0.43][] - 2026-12-18
+
+**Theme:** An application can bind its own authentication to the tunnel with a key exporter. A `forward` connection that closes while its peer may still send frees its slot at once. No wire change, no advisory, nothing to do on upgrade.
+
 ### Added
 
-- `Session.ExportKeyingMaterial(label, context, n)` gives both peers the same bytes, in the style of RFC 5705, so an application can bind its own authentication to the tunnel. It works on stream and datagram sessions and stays fixed across rekeys. Known-answer vectors are in `testdata/conformance/vectors.json`.
+- `Session.ExportKeyingMaterial(label, context, n)` gives both peers the same bytes, in the style of RFC 5705. It works on stream and datagram sessions and stays fixed across rekeys, so it has no forward secrecy beyond the first session keys. Known-answer vectors are in `testdata/conformance/vectors.json`.
+
+### Fixed
+
+- `Close` frees a `Receive` blocked on the socket while it waits for the peer. A `forward` slot no longer stays held for up to 30 seconds.
+
+### Changed
+
+- Update OpenTelemetry to 1.48, `golang.org/x/crypto` to 0.61, `golang.org/x/net` to 0.64 and `golang.org/x/sys` to 0.51.
+
+### Docs
+
+- Describe the exporter in `docs/PROTOCOL.md` and register claim C-25 in `docs/technical/CLAIMS.md`.
 
 ## [0.0.42][] - 2026-12-10
 
@@ -873,7 +889,8 @@ Benchmark results (Apple Silicon M1 Pro, Go 1.26):
 - Basic tunnel API
 - Unit tests for crypto primitives
 
-[Unreleased]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.42...HEAD
+[Unreleased]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.43...HEAD
+[0.0.43]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.42...v0.0.43
 [0.0.42]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.41...v0.0.42
 [0.0.41]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.40...v0.0.41
 [0.0.40]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.39...v0.0.40
