@@ -195,3 +195,22 @@ func TestStreamCloseStopsLingeringPastTheCap(t *testing.T) {
 		t.Fatalf("socket kept with %d already lingering", held)
 	}
 }
+
+// A reader blocked in Receive returns when its own side closes, even while the close waits for
+// the peer: the connection slot of a forwarder is held until the reader is gone.
+func TestStreamCloseWakesABlockedReceive(t *testing.T) {
+	ct, _, _, _ := watchedPair(t)
+	ct.linger = 3 * time.Second
+	if err := ct.SendPing(); err != nil {
+		t.Fatal(err)
+	}
+	got := make(chan struct{})
+	go func() { _, _ = ct.Receive(); close(got) }()
+	time.Sleep(100 * time.Millisecond) // let the reader block
+	_ = ct.Close()
+	select {
+	case <-got:
+	case <-time.After(time.Second):
+		t.Fatal("Receive still blocked after Close")
+	}
+}

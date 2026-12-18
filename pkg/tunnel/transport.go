@@ -18,6 +18,7 @@ import (
 	"io"
 	"math"
 	"net"
+	"os"
 	"runtime"
 	"sync"
 	"sync/atomic"
@@ -863,11 +864,18 @@ func closeWrite(conn net.Conn) bool {
 // Closing at once would answer a late record with a reset, which drops data the peer has not
 // received yet.
 func closeAfterPeer(conn net.Conn, d time.Duration) {
-	lingering.Add(1)                      // ponytail: checked then added, so a burst of closes can pass the cap by its own size
-	_ = conn.SetReadDeadline(time.Time{}) // a read timeout left by Receive must not cut this short
+	lingering.Add(1) // ponytail: checked then added, so a burst of closes can pass the cap by its own size
+	// A deadline in the past fails a Receive blocked on this socket, so its caller leaves at once.
+	_ = conn.SetReadDeadline(time.Unix(1, 0))
+	end := time.Now().Add(d)
 	limit := time.AfterFunc(d, func() { _ = conn.Close() })
 	go func() {
-		_, _ = io.Copy(io.Discard, conn)
+		// The first read queues behind that Receive and fails the same way. The wait then runs
+		// to the bound, replacing any timeout Receive left on the socket.
+		if _, err := io.Copy(io.Discard, conn); errors.Is(err, os.ErrDeadlineExceeded) {
+			_ = conn.SetReadDeadline(end)
+			_, _ = io.Copy(io.Discard, conn)
+		}
 		limit.Stop()
 		_ = conn.Close()
 		lingering.Add(-1)
