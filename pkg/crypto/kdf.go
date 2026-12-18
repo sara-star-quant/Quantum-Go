@@ -319,6 +319,29 @@ func DeriveStreamNoncePrefixes(masterSecret []byte) (initiatorPrefix, responderP
 	return initiatorPrefix, responderPrefix, nil
 }
 
+// DeriveExporterSecret derives the secret behind keying material exported to applications. It
+// is independent of every traffic key, so exported values reveal nothing about them.
+func DeriveExporterSecret(masterSecret []byte) ([]byte, error) {
+	if len(masterSecret) != constants.CHKEMSharedSecretSize {
+		return nil, qerrors.NewCryptoError("DeriveExporterSecret", qerrors.ErrInvalidKeySize)
+	}
+	return DeriveKey(constants.DomainSeparatorExporterRoot, masterSecret, constants.CHKEMSharedSecretSize)
+}
+
+// ExportKeyingMaterial derives n bytes bound to the exporter secret, a label and a context.
+// The length is an input, so a shorter export is never a prefix of a longer one.
+func ExportKeyingMaterial(exporterSecret []byte, label string, context []byte, n int) ([]byte, error) {
+	if len(exporterSecret) != constants.CHKEMSharedSecretSize || label == "" || n <= 0 {
+		return nil, qerrors.NewCryptoError("ExportKeyingMaterial", qerrors.ErrInvalidKeySize)
+	}
+	nBytes, ok := safeUint32(n)
+	if !ok {
+		return nil, qerrors.NewCryptoError("ExportKeyingMaterial", qerrors.ErrInvalidKeySize)
+	}
+	length := binary.BigEndian.AppendUint32(nil, nBytes)
+	return DeriveKeyMultiple(constants.DomainSeparatorExporter, [][]byte{exporterSecret, []byte(label), context, length}, n)
+}
+
 // DeriveRekeySecret derives a new master secret for session rekeying.
 //
 // The ratcheting pattern mixes the current master secret with fresh KEM output,

@@ -35,7 +35,12 @@
     "datagram_initiator_nonce_prefix": "70469872",
     "datagram_responder_nonce_prefix": "81ccdc81",
     "client_finished_verify_data": "f4743518f97240a4e1dc973344cbb90b12d669e6f831241ff977d59842e36a1d",
-    "server_finished_verify_data": "4b74a3ef23eb47e3825347398452391c2c1e0629bef62a7a1984cdfc3160b92f"
+    "server_finished_verify_data": "4b74a3ef23eb47e3825347398452391c2c1e0629bef62a7a1984cdfc3160b92f",
+    "exporter_secret": "a0450fdd2b4799fdcd41beb5fdbe947e26203deade5e33e6e6018195d20ef451",
+    "exporter_label": "conformance exporter",
+    "exporter_context": "999a9b9c9d9e9fa0",
+    "exporter_length": 40,
+    "exported_keying_material": "c61f133e0d4ed1d56b0887580afb0540ebc89653fbe6b3d9c90c5879a2794ac7f843416625c20ed0"
   },
   "auth_folds": {
     "ephemeral_secret": "333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152",
@@ -85,5 +90,5 @@
       "close_record": "1400000018000000000000000896056e2d294a14956546c3502e54019c"
     }
   ],
-  "digest": "f859be7a80e5f0dbc34cc8baa32a18f8ad478a256cd07082b028948fbd3d9280"
+  "digest": "de3b4d43d56e9c743e64338af7a6cccdedd611cb8abcd4449604cb476b350373"
 }

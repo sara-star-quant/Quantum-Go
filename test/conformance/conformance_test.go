@@ -53,20 +53,25 @@ type KEMVector struct {
 }
 
 type KeyScheduleVec struct {
-	MasterSecret         string `json:"master_secret"`
-	Transcript           string `json:"transcript"`
-	HandshakeInitiatorK  string `json:"handshake_initiator_key"`
-	HandshakeResponderK  string `json:"handshake_responder_key"`
-	HandshakeInitiatorIV string `json:"handshake_initiator_iv"`
-	HandshakeResponderIV string `json:"handshake_responder_iv"`
-	TrafficInitiatorKey  string `json:"traffic_initiator_key"`
-	TrafficResponderKey  string `json:"traffic_responder_key"`
-	StreamInitiatorPfx   string `json:"stream_initiator_nonce_prefix"`
-	StreamResponderPfx   string `json:"stream_responder_nonce_prefix"`
-	DgramInitiatorPfx    string `json:"datagram_initiator_nonce_prefix"`
-	DgramResponderPfx    string `json:"datagram_responder_nonce_prefix"`
-	ClientFinished       string `json:"client_finished_verify_data"`
-	ServerFinished       string `json:"server_finished_verify_data"`
+	MasterSecret           string `json:"master_secret"`
+	Transcript             string `json:"transcript"`
+	HandshakeInitiatorK    string `json:"handshake_initiator_key"`
+	HandshakeResponderK    string `json:"handshake_responder_key"`
+	HandshakeInitiatorIV   string `json:"handshake_initiator_iv"`
+	HandshakeResponderIV   string `json:"handshake_responder_iv"`
+	TrafficInitiatorKey    string `json:"traffic_initiator_key"`
+	TrafficResponderKey    string `json:"traffic_responder_key"`
+	StreamInitiatorPfx     string `json:"stream_initiator_nonce_prefix"`
+	StreamResponderPfx     string `json:"stream_responder_nonce_prefix"`
+	DgramInitiatorPfx      string `json:"datagram_initiator_nonce_prefix"`
+	DgramResponderPfx      string `json:"datagram_responder_nonce_prefix"`
+	ClientFinished         string `json:"client_finished_verify_data"`
+	ServerFinished         string `json:"server_finished_verify_data"`
+	ExporterSecret         string `json:"exporter_secret"`
+	ExporterLabel          string `json:"exporter_label"`
+	ExporterContext        string `json:"exporter_context"`
+	ExporterLength         int    `json:"exporter_length"`
+	ExportedKeyingMaterial string `json:"exported_keying_material"`
 }
 
 type AuthFoldVec struct {
@@ -259,6 +264,15 @@ func keyScheduleVector(t *testing.T) KeyScheduleVec {
 	if err != nil {
 		t.Fatalf("server finished: %v", err)
 	}
+	exporterSecret, err := crypto.DeriveExporterSecret(master)
+	if err != nil {
+		t.Fatalf("DeriveExporterSecret: %v", err)
+	}
+	exportContext := filled(8, 0x99)
+	exported, err := crypto.ExportKeyingMaterial(exporterSecret, "conformance exporter", exportContext, 40)
+	if err != nil {
+		t.Fatalf("ExportKeyingMaterial: %v", err)
+	}
 	return KeyScheduleVec{
 		MasterSecret: hx(master), Transcript: hx(transcript),
 		HandshakeInitiatorK: hx(hik), HandshakeResponderK: hx(hrk),
@@ -267,6 +281,8 @@ func keyScheduleVector(t *testing.T) KeyScheduleVec {
 		StreamInitiatorPfx: hx(sip), StreamResponderPfx: hx(srp),
 		DgramInitiatorPfx: hx(dip), DgramResponderPfx: hx(drp),
 		ClientFinished: hx(cf), ServerFinished: hx(sf),
+		ExporterSecret: hx(exporterSecret), ExporterLabel: "conformance exporter",
+		ExporterContext: hx(exportContext), ExporterLength: 40, ExportedKeyingMaterial: hx(exported),
 	}
 }
 

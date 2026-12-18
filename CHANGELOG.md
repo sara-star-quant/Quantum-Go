@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased][]
 
+### Added
+
+- `Session.ExportKeyingMaterial(label, context, n)` gives both peers the same bytes, in the style of RFC 5705, so an application can bind its own authentication to the tunnel. It works on stream and datagram sessions and stays fixed across rekeys. Known-answer vectors are in `testdata/conformance/vectors.json`.
+
 ## [0.0.42][] - 2026-12-10
 
 **Theme:** `forward` no longer cuts off the end of a transfer when the receiver is slow to finish. Upgrade the server for downloads, the client for uploads. No wire change, no advisory.

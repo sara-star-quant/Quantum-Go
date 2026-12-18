@@ -56,6 +56,9 @@ func (s *Session) InitializeDatagramKeys(masterSecret []byte, cipherSuite consta
 	s.masterSecret = make([]byte, len(masterSecret))
 	copy(s.masterSecret, masterSecret)
 	s.CipherSuite = cipherSuite
+	if err := s.setExporterSecret(masterSecret); err != nil {
+		return err
+	}
 
 	sendCipher, recvCipher, err := s.deriveDatagramCiphers(masterSecret, cipherSuite)
 	if err != nil {

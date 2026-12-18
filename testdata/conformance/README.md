@@ -22,8 +22,9 @@ the SHA-256 of the canonical (compact) JSON with the `digest` field cleared.
 - `kem_suites[]`: for each KEM suite, `seed` -> `public_key`, and `encap_seed` ->
   `ciphertext` + `shared_secret`.
 - `key_schedule`: a fixed `master_secret` (and a fixed `transcript`) -> the handshake
-  keys/IVs, traffic keys, stream and datagram nonce prefixes, and the Finished
-  verify_data values.
+  keys/IVs, traffic keys, stream and datagram nonce prefixes, the Finished
+  verify_data values, plus the exporter: `exporter_secret` and the `exported_keying_material` for a
+  fixed label, context and length (Section 5.4 of the protocol spec).
 - `auth_folds`: the static-key and PSK authentication folds. The static fold is
   `authenticated_secret = KDF("CH-KEM-Tunnel-Authentication", [ephemeral_secret, static_secret], 32)`. The
   PSK fold is `psk_secret = KDF("CH-KEM-Tunnel-PSK", [psk_fold_master_secret, psk], 32)`, in that input

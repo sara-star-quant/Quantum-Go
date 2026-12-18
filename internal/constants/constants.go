@@ -90,6 +90,12 @@ const (
 	// DomainSeparatorRekey is used in rekey derivation
 	DomainSeparatorRekey = "CH-KEM-Tunnel-Rekey"
 
+	// DomainSeparatorExporterRoot derives the exporter secret from the master secret.
+	DomainSeparatorExporterRoot = "CH-KEM-Tunnel-Exporter-Secret"
+
+	// DomainSeparatorExporter derives exported keying material from the exporter secret.
+	DomainSeparatorExporter = "CH-KEM-Tunnel-Exporter"
+
 	// DomainSeparatorDatagramNonce is used to derive the per-direction datagram
 	// nonce prefixes. The datagram transport never transmits the nonce; it derives
 	// nonce = prefix || seq, so the prefix must be agreed by both sides from the

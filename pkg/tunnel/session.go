@@ -143,6 +143,10 @@ type Session struct {
 	// Master secret derived from CH-KEM
 	masterSecret []byte
 
+	// exporterSecret feeds ExportKeyingMaterial. It comes from the first master secret and stays
+	// fixed across rekeys, so an application can bind its authentication once.
+	exporterSecret []byte
+
 	// Traffic encryption ciphers
 	sendCipher *crypto.AEAD
 	recvCipher *crypto.AEAD
@@ -328,6 +332,9 @@ func (s *Session) InitializeKeys(masterSecret []byte, cipherSuite constants.Ciph
 	s.masterSecret = make([]byte, len(masterSecret))
 	copy(s.masterSecret, masterSecret)
 	s.CipherSuite = cipherSuite
+	if err := s.setExporterSecret(masterSecret); err != nil {
+		return err
+	}
 
 	// Derive traffic keys
 	initiatorKey, responderKey, err := crypto.DeriveTrafficKeys(masterSecret)
@@ -757,6 +764,33 @@ func (s *Session) Rekey(newMasterSecret []byte) error {
 	return nil
 }
 
+func (s *Session) setExporterSecret(masterSecret []byte) error {
+	secret, err := crypto.DeriveExporterSecret(masterSecret)
+	if err != nil {
+		return err
+	}
+	crypto.Zeroize(s.exporterSecret)
+	s.exporterSecret = secret
+	return nil
+}
+
+// ExportKeyingMaterial returns n bytes both peers derive from this session and nobody else can.
+// An application feeds them into its own authentication, so credentials sent over one tunnel
+// are useless on another. Equal label and context give equal bytes on both ends. Any other label,
+// context or length gives unrelated bytes. The value stays the same across rekeys. The label
+// must not be empty.
+func (s *Session) ExportKeyingMaterial(label string, context []byte, n int) ([]byte, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.state.Load() == int32(SessionStateClosed) {
+		return nil, qerrors.ErrTunnelClosed
+	}
+	if s.exporterSecret == nil {
+		return nil, qerrors.ErrInvalidState
+	}
+	return crypto.ExportKeyingMaterial(s.exporterSecret, label, context, n)
+}
+
 // Close securely closes the session and zeroizes sensitive data.
 func (s *Session) Close() {
 	s.mu.Lock()
@@ -765,6 +799,8 @@ func (s *Session) Close() {
 	s.SetState(SessionStateClosed)
 
 	// Zeroize sensitive data
+	crypto.Zeroize(s.exporterSecret)
+	s.exporterSecret = nil
 	if s.masterSecret != nil {
 		crypto.Zeroize(s.masterSecret)
 		s.masterSecret = nil

@@ -251,6 +251,14 @@ AEAD nonce prefixes derive from the master secret with `"CH-KEM-Tunnel-Stream-No
 `"CH-KEM-Tunnel-Datagram-Nonce"` (datagram); the nonce is the derived prefix concatenated with the record
 sequence number and is not transmitted.
 
+An application binds its own authentication to the tunnel with an exporter. The exporter secret is
+`KDF1( "CH-KEM-Tunnel-Exporter-Secret", master_secret, 32 )`, taken from the master secret at the end of the
+handshake. An export of `n` bytes is
+`KDF( "CH-KEM-Tunnel-Exporter", [ exporter_secret, label, context, n as uint32 ], n )` with a non-empty
+label. The length is an input, so a short export is never a prefix of a longer one. The exporter secret does
+not change at a rekey, so a value bound earlier stays valid for the life of the session. Both transports
+use it unchanged.
+
 ### 5.5 Optional authentication (opt-in)
 
 - **Static-key server pinning.** The client encapsulates to a pinned server static key (in that key's own
@@ -412,6 +420,7 @@ All labels are ASCII. `KDF` and `TH` are defined in Section 2.
 | `CH-KEM-Tunnel-Authentication` | static-key auth fold (Section 5.5) |
 | `CH-KEM-Tunnel-PSK` | pre-shared-key fold (Section 5.5) |
 | `CH-KEM-Tunnel-Rekey` | rekey secret derivation (Section 8) |
+| `CH-KEM-Tunnel-Exporter-Secret` / `CH-KEM-Tunnel-Exporter` | exporter secret and exported keying material (Section 5.4) |
 
 ## 11. Conformance
 
