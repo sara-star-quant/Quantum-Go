@@ -356,8 +356,8 @@ func (l *handshakeLoop) maybeSurface() {
 		return
 	}
 	l.surfaced = true
+	l.ds.peerIndex = l.peerIndex // before the session is visible: the receive loop reads it once it is
 	l.ds.setSession(l.driver.session())
-	l.ds.peerIndex = l.peerIndex
 	l.ep.registry.releaseSource(l.src.String(), l.ds)
 	l.ep.flushEarly(l.ds)
 	if l.established != nil {

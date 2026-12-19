@@ -126,10 +126,10 @@ func (s *Session) openRekeyControl(msgType protocol.MessageType, epoch uint8, bo
 // deriveNextDatagramSecret ratchets the current master secret with a fresh KEM
 // secret to produce the next epoch's master secret.
 func (s *Session) deriveNextDatagramSecret(fresh []byte) ([]byte, error) {
+	// The lock covers the read of the bytes: Close and an epoch advance zeroize them in place.
 	s.mu.RLock()
-	ms := s.masterSecret
-	s.mu.RUnlock()
-	return crypto.DeriveRekeySecret(ms, fresh)
+	defer s.mu.RUnlock()
+	return crypto.DeriveRekeySecret(s.masterSecret, fresh)
 }
 
 // buildDatagramRekeyInit seals the initiator's fresh public key as a RekeyInit

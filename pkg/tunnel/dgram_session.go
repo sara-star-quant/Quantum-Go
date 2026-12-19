@@ -289,6 +289,7 @@ func (s *Session) AdvanceDatagramEpoch(newSecret []byte) (uint8, error) {
 	s.dgramEpochs.cur = &datagramEpoch{epoch: newEpoch, sendCipher: send, recvCipher: recv, startSeq: s.sendSeq.Load(), startedAt: time.Now(), startRecv: s.PacketsRecv.Load()}
 
 	// Adopt the new secret as the master secret for any subsequent rekey ratchet.
+	crypto.Zeroize(s.masterSecret)
 	s.masterSecret = make([]byte, len(newSecret))
 	copy(s.masterSecret, newSecret)
 	s.sendCipher = send

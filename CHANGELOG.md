@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `--idle-timeout` ignores a data record with no payload, so a peer cannot hold a `forward` slot by sending one every few seconds.
 - `keygen --force` sets the mode of a replaced key file, so a new secret key never keeps the looser mode of the file it overwrites.
+- A datagram epoch advance zeroizes the master secret it replaces. A rekey derives the next secret under the session lock, so a close during a rekey cannot hand it zeroed bytes.
+- A datagram responder sets the peer's index before the session becomes visible to the receive loop.
 
 ## [0.0.43][] - 2026-12-18
 
