@@ -173,6 +173,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
+      attestations: write
 
     steps:
     - name: Checkout code
@@ -196,6 +198,7 @@ jobs:
       run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
 
     - name: Build and push Docker image
+      id: build
       uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
       with:
         context: .
@@ -207,3 +210,10 @@ jobs:
           ${{ env.IMAGE }}:${{ steps.get_version.outputs.VERSION }}
           ${{ env.IMAGE }}:latest
         platforms: linux/amd64,linux/arm64
+
+    - name: Attest the image
+      uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+      with:
+        subject-name: ${{ env.IMAGE }}
+        subject-digest: ${{ steps.build.outputs.digest }}
+        push-to-registry: true

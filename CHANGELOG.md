@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A datagram epoch advance zeroizes the master secret it replaces. A rekey derives the next secret under the session lock, so a close during a rekey cannot hand it zeroed bytes.
 - A datagram responder sets the peer's index before the session becomes visible to the receive loop.
 
+### CI
+
+- Attest the container image with a build-provenance attestation, as the archives already are.
+
 ## [0.0.43][] - 2026-12-18
 
 **Theme:** An application can bind its own authentication to the tunnel with a key exporter. A `forward` connection that closes while its peer may still send frees its slot at once. No wire change, no advisory, nothing to do on upgrade.
