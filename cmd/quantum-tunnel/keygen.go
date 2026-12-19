@@ -191,6 +191,11 @@ func writeFile(path string, data []byte, perm os.FileMode, force bool) error {
 		}
 		return err
 	}
+	// An existing file keeps its mode through O_TRUNC, so set it before the secret goes in.
+	if err := f.Chmod(perm); err != nil {
+		_ = f.Close()
+		return err
+	}
 	if _, err := f.Write(data); err != nil {
 		_ = f.Close()
 		return err

@@ -142,3 +142,24 @@ func TestKeygenUnknownSuiteRejected(t *testing.T) {
 		t.Fatal("expected an error for an unknown suite")
 	}
 }
+
+// --force replaces a key file in place, so the new secret must not inherit a looser mode.
+func TestKeygenForceTightensTheSecretMode(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix file permission bits are not meaningful on Windows")
+	}
+	out := filepath.Join(t.TempDir(), "server")
+	if err := os.WriteFile(out+".key", []byte("old"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := runKeygen(out, true, "", "chkem-v1", &bytes.Buffer{}); err != nil {
+		t.Fatalf("runKeygen: %v", err)
+	}
+	info, err := os.Stat(out + ".key")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if perm := info.Mode().Perm(); perm != 0o600 {
+		t.Errorf("secret key mode after --force = %o, want 600", perm)
+	}
+}

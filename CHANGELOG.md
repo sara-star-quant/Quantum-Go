@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `--idle-timeout` ignores a data record with no payload, so a peer cannot hold a `forward` slot by sending one every few seconds.
+- `keygen --force` sets the mode of a replaced key file, so a new secret key never keeps the looser mode of the file it overwrites.
 
 ## [0.0.43][] - 2026-12-18
 
