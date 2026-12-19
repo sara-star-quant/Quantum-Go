@@ -518,10 +518,10 @@ func pipe(conn net.Conn, t *tunnel.Tunnel, idle time.Duration) (sent, recv int64
 				abort()
 				return
 			}
-			touch()
 			switch data[0] {
 			case frameData:
 				if len(data) > 1 {
+					touch() // only a record with a payload counts as activity
 					if idle > 0 {
 						_ = conn.SetWriteDeadline(time.Now().Add(idle))
 					}

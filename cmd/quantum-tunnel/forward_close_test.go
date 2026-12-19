@@ -98,3 +98,31 @@ func TestPipeClientWaitsForItsRekeyToBeAnswered(t *testing.T) {
 		t.Fatal("the client kept waiting after its rekey was answered")
 	}
 }
+
+// An empty data record carries nothing, so it does not count as activity: a peer cannot hold the
+// connection slot past --idle-timeout by sending one every so often.
+func TestPipeIdleTimeoutIgnoresEmptyRecords(t *testing.T) {
+	cli, srv := tunnelPair(t)
+	b, _ := tcpConnPair(t)
+	done := make(chan struct{})
+	go func() { defer close(done); pipe(b, srv, 300*time.Millisecond) }()
+	stop := make(chan struct{})
+	defer close(stop)
+	go func() {
+		for {
+			select {
+			case <-stop:
+				return
+			case <-time.After(50 * time.Millisecond):
+				if cli.Send([]byte{frameData}) != nil {
+					return
+				}
+			}
+		}
+	}()
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("empty records kept the connection alive past the idle timeout")
+	}
+}

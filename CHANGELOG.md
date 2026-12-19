@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased][]
 
+### Fixed
+
+- `--idle-timeout` ignores a data record with no payload, so a peer cannot hold a `forward` slot by sending one every few seconds.
+
 ## [0.0.43][] - 2026-12-18
 
 **Theme:** An application can bind its own authentication to the tunnel with a key exporter. A `forward` connection that closes while its peer may still send frees its slot at once. No wire change, no advisory, nothing to do on upgrade.
