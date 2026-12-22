@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased][]
 
+### Fixed
+
+- A datagram endpoint closes an inbound session that its full accept queue cannot hold and sends the peer a CLOSE. Before, the session stayed until the peer went quiet.
+
 ## [0.0.44][] - 2026-12-24
 
 **Theme:** Security release that closes gaps in authentication, in stream record binding and in the datagram handshake. Check the upgrade notes if a server relies on a PSK alone or a datagram endpoint has no authentication of its own. Wire protocol 6.2 interoperates with 6.1 and 6.0.

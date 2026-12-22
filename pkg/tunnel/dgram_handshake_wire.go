@@ -237,11 +237,13 @@ func (e *DatagramEndpoint) newDriver(session *Session) *dgramDriver {
 }
 
 // surface offers an established inbound session on the accept channel without
-// blocking the handshake goroutine.
+// blocking the handshake goroutine. A session the channel has no room for is
+// closed, so the peer learns that nobody will read it.
 func (e *DatagramEndpoint) surface(ds *datagramSession) {
 	select {
 	case e.acceptCh <- ds:
 	default:
+		_ = newDatagramConn(e, ds).Close()
 	}
 }
 
