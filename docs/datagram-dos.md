@@ -99,6 +99,9 @@ responder offers fewer retransmits.
   next attempt. Periodic in-process rotation (with a two-generation accept window
   so a rotation does not invalidate in-flight cookies) is future work.
 - **Per-source pressure scoping** is a future refinement.
+- **Address change under pressure.** A connection index skips the cookie gate only from the
+  session's own address. After a NAT rebind, a rekey fragment from the new address waits
+  until an authenticated data frame moves the session's address.
 - **Older initiators.** An initiator before this change does not resend
   `ClientFinished`. Against a responder with this change it recovers a lost
   `ClientFinished` less often. No wire format changed.

@@ -114,6 +114,10 @@ func (ds *datagramSession) currentPeerAddr() net.Addr {
 // setPeerAddr updates the peer's send address (roaming, or the initial set).
 func (ds *datagramSession) setPeerAddr(a net.Addr) { ds.peerAddr.Store(&a) }
 
+// awaitingReply reports a dialing session whose handshake is still running. A server may answer
+// from another address than the one dialed, so its index counts from any source until then.
+func (ds *datagramSession) awaitingReply() bool { return ds.retryCh != nil && ds.getSession() == nil }
+
 // foreign reports whether src is an address other than the peer's current one.
 func (ds *datagramSession) foreign(src string) bool {
 	peer := ds.currentPeerAddr()
@@ -566,7 +570,7 @@ func (r *connRegistry) knownSource(index uint32, src string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if index != 0 {
-		if ds, ok := r.byIndex[index]; ok && !ds.foreign(src) {
+		if ds, ok := r.byIndex[index]; ok && (ds.awaitingReply() || !ds.foreign(src)) {
 			return true
 		}
 	}

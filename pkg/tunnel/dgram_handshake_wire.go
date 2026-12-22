@@ -57,7 +57,7 @@ func (e *DatagramEndpoint) deliverHandshake(src net.Addr, h protocol.DatagramHan
 
 	if h.RecvIndex != 0 {
 		if ds := e.registry.lookup(h.RecvIndex); ds != nil && ds.inbox != nil {
-			in.foreign = ds.foreign(src.String())
+			in.foreign = ds.retryCh == nil && ds.foreign(src.String()) // only a responder pins its peer
 			trySend(ds.inbox, in)
 		}
 		return
@@ -290,6 +290,13 @@ func (l *handshakeLoop) run() (*Session, error) {
 	return l.loop(initiator)
 }
 
+// notePeerIndex records the index the peer asks us to send to.
+func (l *handshakeLoop) notePeerIndex(m inboundMsg) {
+	if m.sender != 0 && !m.foreign {
+		l.peerIndex = m.sender
+	}
+}
+
 // loop services the handshake until the driver is done. With earlyReturn it hands the
 // remaining linger to a goroutine and returns the session the moment it is established.
 func (l *handshakeLoop) loop(earlyReturn bool) (*Session, error) {
@@ -300,9 +307,7 @@ func (l *handshakeLoop) loop(earlyReturn bool) (*Session, error) {
 		armTimer(timer, l.driver.nextWake().Sub(l.driver.now()))
 		select {
 		case m := <-l.ds.inbox:
-			if m.sender != 0 && !m.foreign {
-				l.peerIndex = m.sender
-			}
+			l.notePeerIndex(m)
 			l.send(l.driver.onInboundFrom(m.typ, m.body, m.foreign))
 		case cookie := <-l.retryCh():
 			l.onRetry(cookie)
