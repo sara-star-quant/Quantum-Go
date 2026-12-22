@@ -79,10 +79,11 @@ func TestRequirePSKSingleKey(t *testing.T) {
 	}
 }
 
-// TestPSKLookupWithoutRequireAdmitsPlainClients keeps the default: a lookup alone does
-// not shut out clients that carry no PSK.
-func TestPSKLookupWithoutRequireAdmitsPlainClients(t *testing.T) {
+// TestPSKLookupWithOptOutAdmitsPlainClients keeps mixed use available: with the opt-out, a
+// lookup does not shut out clients that carry no PSK.
+func TestPSKLookupWithOptOutAdmitsPlainClients(t *testing.T) {
 	serverCfg := tunnel.DefaultTransportConfig()
+	serverCfg.AllowUnauthenticated = true
 	serverCfg.PSKLookup = pskTable(map[string][]byte{"edge-a": pskOfByte(0x0A)})
 	if clientErr, accepted := runStaticAuthHandshake(t, serverCfg, pskClient("", nil)); clientErr != nil || !accepted {
 		t.Fatalf("plain client rejected without RequirePSK: %v accepted=%v", clientErr, accepted)

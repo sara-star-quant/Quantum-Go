@@ -46,7 +46,7 @@ clientCfg.PSK, clientCfg.PSKIdentity = psk, []byte("edge-01")
 
 // One PSK per client, and admit only clients that hold one (server side).
 serverCfg.PSKLookup = func(id []byte) []byte { return keys[string(id)] } // nil = unknown
-serverCfg.RequirePSK = true                  // needs PSK or PSKLookup set
+serverCfg.RequirePSK = true                  // already in force when a PSK or lookup is the only authentication
 ```
 
 Datagram endpoints use options instead: `tunnel.WithStaticIdentity(kp)`, `tunnel.WithPinnedServerKey(pub)`, `tunnel.WithRequireStaticAuth()`, `tunnel.WithPSK(identity, key)`, `tunnel.WithPSKLookup(fn)`, and `tunnel.WithRequirePSK()`.

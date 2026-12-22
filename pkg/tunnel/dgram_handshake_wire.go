@@ -33,6 +33,9 @@ type inboundMsg struct {
 	typ    protocol.MessageType
 	body   []byte
 	sender uint32
+	// foreign marks a message routed by its index from an address other than the peer's. It
+	// still reaches the handshake, but earns no send budget and does not move the peer's index.
+	foreign bool
 }
 
 // trySend forwards without blocking; a full inbox drops (the sender retransmits).
@@ -54,6 +57,7 @@ func (e *DatagramEndpoint) deliverHandshake(src net.Addr, h protocol.DatagramHan
 
 	if h.RecvIndex != 0 {
 		if ds := e.registry.lookup(h.RecvIndex); ds != nil && ds.inbox != nil {
+			in.foreign = ds.foreign(src.String())
 			trySend(ds.inbox, in)
 		}
 		return
@@ -112,7 +116,7 @@ func (e *DatagramEndpoint) startResponder(src net.Addr, ds *datagramSession, fir
 	session.PSK = e.psk
 	session.PSKIdentity = e.pskIdentity
 	session.PSKLookup = e.pskLookup
-	session.RequirePSK = e.requirePSK
+	session.RequirePSK = requiresPSK(e.requirePSK, e.psk, e.pskLookup, e.staticIdentity, e.allowUnauthenticated)
 	session.AllowedKEMSuites = e.allowedKEMSuites
 	idx, err := e.registry.add(ds)
 	if err != nil {
@@ -168,6 +172,9 @@ func DialDatagram(ep *DatagramEndpoint, dst net.Addr) (*DatagramConn, error) {
 	session, err := NewSessionWithSuite(RoleInitiator, suite)
 	if err != nil {
 		return nil, err
+	}
+	if ep.psk == nil && ep.pinnedServerKey == nil && !ep.allowUnauthenticated {
+		return nil, qerrors.ErrAuthenticationRequired
 	}
 	session.AllowedKEMSuites = ep.allowedKEMSuites
 	session.PinnedServerKey = ep.pinnedServerKey
@@ -293,10 +300,10 @@ func (l *handshakeLoop) loop(earlyReturn bool) (*Session, error) {
 		armTimer(timer, l.driver.nextWake().Sub(l.driver.now()))
 		select {
 		case m := <-l.ds.inbox:
-			if m.sender != 0 {
+			if m.sender != 0 && !m.foreign {
 				l.peerIndex = m.sender
 			}
-			l.send(l.driver.onInbound(m.typ, m.body))
+			l.send(l.driver.onInboundFrom(m.typ, m.body, m.foreign))
 		case cookie := <-l.retryCh():
 			l.onRetry(cookie)
 		case <-timer.C:

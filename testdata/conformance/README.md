@@ -31,7 +31,7 @@ the SHA-256 of the canonical (compact) JSON with the `digest` field cleared.
   order, where `psk_fold_master_secret` is the same value as `key_schedule.master_secret`.
 - `wire_messages[]`: fixed message structs -> their exact encoded bytes.
 - `records[]`: a fixed traffic key + nonce prefix + sequence + plaintext -> the AEAD
-  ciphertext, the assembled Data record and the Close record that follows it, per cipher suite. The ChaCha20-Poly1305
+  ciphertext, the assembled Data record, the Close record that follows it and a 6.2 Rekey record, per cipher suite. The ChaCha20-Poly1305
   record is absent under the FIPS build.
 
 ## Reproduction recipe

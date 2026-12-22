@@ -188,9 +188,18 @@ type TransportConfig struct {
 
 	// RequirePSK, when set on a server (Listen), admits only clients that hold a PSK
 	// the server knows. It requires PSK or PSKLookup. Unknown identities fail at the
-	// Finished check, indistinguishable from a wrong key. Default false admits clients
-	// without a PSK alongside those with one.
+	// Finished check, indistinguishable from a wrong key. A server whose only
+	// authentication is a PSK or a lookup requires it without this setting. Set
+	// AllowUnauthenticated to admit clients without one alongside those with one.
+	// With a StaticKeyPair the default false also admits them.
 	RequirePSK bool
+}
+
+// requiresPSK reports whether a server admits only clients that hold a PSK. It does when told to,
+// and also when a PSK or a lookup is all it has to authenticate anyone: a static key or the
+// AllowUnauthenticated opt-out is what lets clients without one in.
+func requiresPSK(require bool, psk []byte, lookup func([]byte) []byte, static *chkem.KeyPair, allowUnauthenticated bool) bool {
+	return require || ((psk != nil || lookup != nil) && static == nil && !allowUnauthenticated)
 }
 
 // validateRequirePSK reports a server set to require a PSK that has none to check.
@@ -916,7 +925,7 @@ func (t *Transport) handleRekey(msg []byte) error {
 	}
 
 	// Decrypt inner payload using current session keys
-	plaintext, err := t.session.Decrypt(ciphertext, seq)
+	plaintext, err := t.session.openRekey(ciphertext, seq)
 	if err != nil {
 		return err
 	}
@@ -1038,7 +1047,7 @@ func (t *Transport) sealAndWriteRekey(innerPayload []byte) error {
 	t.writeMu.Lock()
 	defer t.writeMu.Unlock()
 
-	ciphertext, seq, err := t.session.Encrypt(innerPayload)
+	ciphertext, seq, err := t.session.sealRekey(innerPayload)
 	if err != nil {
 		return err
 	}
@@ -1603,7 +1612,7 @@ func (l *Listener) createSession() (*Session, error) {
 	session.PSKIdentity = l.config.PSKIdentity
 	session.PSKLookup = l.config.PSKLookup
 	session.AllowedKEMSuites = append([]chkem.SuiteID(nil), l.config.AllowedKEMSuites...)
-	session.RequirePSK = l.config.RequirePSK
+	session.RequirePSK = requiresPSK(l.config.RequirePSK, l.config.PSK, l.config.PSKLookup, l.config.StaticKeyPair, l.config.AllowUnauthenticated)
 	return session, nil
 }
 

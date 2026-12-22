@@ -1,7 +1,7 @@
 # Quantum-Go Wire Protocol Specification
 
 **Status:** Interop profile, descriptive of the current implementation.
-**Wire protocol version:** 6.1
+**Wire protocol version:** 6.2
 **Describes:** release v0.0.43
 **Last updated:** 2026-12-08
 
@@ -17,7 +17,7 @@ makes, with its status and evidence, is in `docs/technical/CLAIMS.md`.
 
 Two independent version numbers appear and MUST NOT be conflated:
 
-- **Wire protocol version** `protocol.Current = 6.1` (major 6, minor 1). Carried in ClientHello and
+- **Wire protocol version** `protocol.Current = 6.2` (major 6, minor 2). Carried in ClientHello and
   ServerHello. Compatibility is major-only: a peer accepts another peer iff the major versions match. Major
   5 length-prefixes the KEM material so the wire carries suite-dependent key and ciphertext sizes.
 - **KEM combiner version** `0x0002`. A fixed 2-byte tag bound into the CH-KEM-v1 combiner transcript for
@@ -171,7 +171,7 @@ HelloRetryRequest:
   version(2) || kem_suite(2)                              (frame header 05 00000004)
 ```
 
-`version` is `major(1) || minor(1)`; protocol 6.1 is `06 01`. For CH-KEM-v1, `pk` is `x25519(32) ||
+`version` is `major(1) || minor(1)`; protocol 6.2 is `06 02`. For CH-KEM-v1, `pk` is `x25519(32) ||
 mlkem1024(1568)` and `ct` is `x25519_ephemeral(32) || mlkem1024_ct(1568)`. The two flags are the last two
 fields of the payload, in the order shown, and both are required. Each flag is 0 or 1; any other value fails the
 handshake with a generic alert, as do a missing flag, an empty `kem_suites` list and a field placed anywhere else.
@@ -320,6 +320,11 @@ promotion of Section 8 does not reset it), so a replay of a rekey-boundary recor
 
 Order: the receiver requires each record, rekey records included, to carry the number after the previous one, starting at 0. The check follows authentication, so a forged record cannot move the counter. A record with any other number ends the tunnel, so the receiver detects a deleted or reordered record. The close record below carries the next number too, so between 6.1 peers it also shows that no record before it is missing.
 
+Rekey record type: a data record's AAD is `seq` alone. The record type byte travels in the clear. Between peers
+that both announce minor 2 or higher, a Rekey record's AAD is `0x11 || seq(8)`, so a relay cannot turn it into a
+data record. With a 6.1 or 6.0 peer the Rekey record keeps the AAD `seq`. That connection does not have this
+protection.
+
 Key wear: an epoch's key seals at most `MaxPacketsBeforeRekey` (2^28) records. The implementation starts a
 rekey well before that; reaching the cap aborts rather than overrunning the key's safe usage.
 
@@ -328,7 +333,7 @@ Sequence numbers start at 0 in each direction. The first data record a sender em
 Keepalive and shutdown: Ping (0x12) / Pong (0x13) keepalives, the Close record (0x14) and an Alert (0xF0) all share
 the framing of the record layer.
 
-A 6.1 endpoint whose peer announced minor 1 or higher ends a stream with a Close record:
+An endpoint whose peer announced minor 1 or higher ends a stream with a Close record:
 `0x14 || len32(8 + 16) || seq(8) || tag(16)`. It is the AEAD seal of an empty plaintext under the current send key,
 with the next record number and the nonce of Section 7. Its AAD is `0x14 || seq(8)`, so a data record, whose AAD is
 `seq` alone, cannot be retyped into one. A receiver of such a peer reports a clean end only for a Close record that
@@ -404,7 +409,7 @@ medium, adding fragmentation, reassembly, and return-routability anti-DoS. Full 
   receive at its claimed address before the responder commits handshake state. The Retry is sent only when
   the triggering datagram is at least as large as the Retry, so it cannot amplify.
 - Anti-amplification: until an address completes the handshake, the responder sends it at most three times the
-  handshake bytes it received from that address. The count covers the cached flight and every timer retransmit, in
+  handshake bytes it received from that address (a message another address sends to the same index adds nothing). The count covers the cached flight and every timer retransmit, in
   wire bytes (a padded frame costs a full datagram). A ClientHello the initiator retransmits is new input. After it sends ClientFinished, an initiator sends it again
   four times on its handshake backoff, so a lost ClientFinished does not depend on the responder's retransmits.
 - Records use the same `nonce_prefix || seq` AEAD nonce (the datagram prefix label, Section 5.4) with the

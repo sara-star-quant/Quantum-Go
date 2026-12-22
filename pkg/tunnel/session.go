@@ -555,11 +555,48 @@ func (s *Session) Decrypt(ciphertext []byte, seq uint64) ([]byte, error) {
 
 // closeAAD is the additional data of a close record. It carries the record type, which a data
 // record's additional data does not, so one cannot be retyped into the other.
-func closeAAD(seq uint64) []byte {
+func closeAAD(seq uint64) []byte { return typedAAD(protocol.MessageTypeClose, seq) }
+
+func typedAAD(recordType protocol.MessageType, seq uint64) []byte {
 	aad := make([]byte, 9)
-	aad[0] = byte(protocol.MessageTypeClose)
+	aad[0] = byte(recordType)
 	binary.BigEndian.PutUint64(aad[1:], seq)
 	return aad
+}
+
+// rekeyAAD is the additional data of a stream rekey record. Between 6.2 peers it carries the
+// record type, so a rekey record retyped as data does not open. A peer on an earlier minor seals
+// and expects the sequence number alone.
+func (s *Session) rekeyAAD(seq uint64) []byte {
+	if s.Version.Minor >= 2 {
+		return typedAAD(protocol.MessageTypeRekey, seq)
+	}
+	aad := make([]byte, 8)
+	binary.BigEndian.PutUint64(aad, seq)
+	return aad
+}
+
+// sealRekey seals a stream rekey payload under the next sequence number.
+func (s *Session) sealRekey(payload []byte) ([]byte, uint64, error) {
+	seq, cipher, prefix, timer, err := s.sealPrep(len(payload))
+	if err != nil {
+		return nil, 0, err
+	}
+	var nonce [constants.AESNonceSize]byte
+	buildAEADNonce(nonce[:], prefix, seq)
+	sealed, err := cipher.SealWithNonce(nonce[:], payload, s.rekeyAAD(seq))
+	if err != nil {
+		s.reportEncrypt(timer, len(payload), err)
+		s.releaseSeq(seq)
+		return nil, 0, err
+	}
+	s.sealDone(timer, len(payload))
+	return sealed, seq, nil
+}
+
+// openRekey opens a stream rekey record sealed by sealRekey.
+func (s *Session) openRekey(ciphertext []byte, seq uint64) ([]byte, error) {
+	return s.decryptDataTo(nil, ciphertext, seq, s.rekeyAAD(seq), nil)
 }
 
 // sealCloseFrame seals the close record: an empty plaintext under the next sequence number.

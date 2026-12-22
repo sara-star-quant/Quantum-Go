@@ -127,6 +127,12 @@ func (d *dgramDriver) start() ([]hsMessage, error) {
 // distinguishes advance from replay by whether the FSM state moved, so it knows
 // when to reset the backoff and when to charge the linger replay cap.
 func (d *dgramDriver) onInbound(typ protocol.MessageType, body []byte) []hsMessage {
+	return d.onInboundFrom(typ, body, false)
+}
+
+// onInboundFrom is onInbound for a message that may come from an address other than the
+// peer's. A foreign one earns no send budget.
+func (d *dgramDriver) onInboundFrom(typ protocol.MessageType, body []byte, foreign bool) []hsMessage {
 	if d.status == driverFailed {
 		return nil
 	}
@@ -134,7 +140,9 @@ func (d *dgramDriver) onInbound(typ protocol.MessageType, body []byte) []hsMessa
 		return nil // initiator (or expired responder) is done; ignore further input
 	}
 
-	d.rxBytes += len(body)
+	if !foreign {
+		d.rxBytes += len(body)
+	}
 	before := d.fsm.state()
 	hrrBefore := d.fsm.hs.hrrDone
 	out, complete := d.fsm.onMessage(typ, body)

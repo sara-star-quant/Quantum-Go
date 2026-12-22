@@ -114,6 +114,12 @@ func (ds *datagramSession) currentPeerAddr() net.Addr {
 // setPeerAddr updates the peer's send address (roaming, or the initial set).
 func (ds *datagramSession) setPeerAddr(a net.Addr) { ds.peerAddr.Store(&a) }
 
+// foreign reports whether src is an address other than the peer's current one.
+func (ds *datagramSession) foreign(src string) bool {
+	peer := ds.currentPeerAddr()
+	return peer == nil || peer.String() != src
+}
+
 // getSession returns the established session, or nil while the handshake is still
 // running. The handshake goroutine publishes it while the receive loop reads it, so
 // access goes through an atomic pointer.
@@ -545,15 +551,16 @@ func (r *connRegistry) halfOpenLoad() int {
 }
 
 // knownSource reports whether an incoming handshake frame belongs to a source we
-// already track: an established session under index, or an in-progress responder
-// for src. The cookie gate lets known sources through unchallenged; gating on
+// already track: the peer address of the session under index, or an in-progress
+// responder for src. The index travels in the clear, so it counts only together with
+// that session's own address. The cookie gate lets known sources through unchallenged; gating on
 // "known" (not on RecvIndex == 0) is what stops an attacker from dodging the gate
 // by stamping a random nonzero RecvIndex on a spoofed bootstrap ClientHello.
 func (r *connRegistry) knownSource(index uint32, src string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if index != 0 {
-		if _, ok := r.byIndex[index]; ok {
+		if ds, ok := r.byIndex[index]; ok && !ds.foreign(src) {
 			return true
 		}
 	}

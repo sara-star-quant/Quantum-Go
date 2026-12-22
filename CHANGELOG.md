@@ -7,7 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased][]
 
+### Upgrade notes
+
+- A server whose only authentication is a PSK or a `PSKLookup` now refuses clients without one. To keep admitting them, set `AllowUnauthenticated` (`WithAllowUnauthenticated` for datagram). A server with a static key keeps admitting them.
+- `DialDatagram` returns `ErrAuthenticationRequired` on an endpoint with no PSK, pinned server key or opt-out, as `DialWithConfig` does.
+- Wire protocol 6.2. It interoperates with 6.1 and 6.0.
+
 ### Fixed
+
+- Between 6.2 peers, a stream rekey record carries its type in the authenticated data, so a relay cannot turn it into application data.
+- A datagram connection index skips the cookie gate only from the session's own address. Bytes from another address earn no send budget.
 
 - `--idle-timeout` ignores a data record with no payload, so a peer cannot hold a `forward` slot by sending one every few seconds.
 - `keygen --force` sets the mode of a replaced key file, so a new secret key never keeps the looser mode of the file it overwrites.

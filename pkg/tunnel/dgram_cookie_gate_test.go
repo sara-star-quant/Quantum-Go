@@ -65,14 +65,18 @@ func TestKnownSource(t *testing.T) {
 		t.Fatal("empty registry must not report any source as known")
 	}
 
-	// An established session is known by its index regardless of source.
+	// An established session is known by its index from its own address only.
 	ds := &datagramSession{}
+	ds.setPeerAddr(udp("198.51.100.1", 4000))
 	idx, err := r.add(ds)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !r.knownSource(idx, "anything:1") {
-		t.Fatal("established index must be known")
+	if !r.knownSource(idx, "198.51.100.1:4000") {
+		t.Fatal("established index must be known from its peer address")
+	}
+	if r.knownSource(idx, "anything:1") {
+		t.Fatal("an index must not be known from another address")
 	}
 	if r.knownSource(idx^0xffffffff, src) {
 		t.Fatal("a different index with an unknown source must not be known")

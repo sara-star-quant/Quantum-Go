@@ -94,13 +94,13 @@ Datagram (UDP), with batching and Linux UDP offload:
 
 ```go
 // Server
-ep, _ := tunnel.ListenDatagram("udp", ":51820", tunnel.WithDatagramOffload())
+ep, _ := tunnel.ListenDatagram("udp", ":51820", tunnel.WithDatagramOffload(), tunnel.WithPSK(id, psk))
 go ep.Serve()
 conn, _ := ep.Accept()
 pkt, _ := conn.Recv()
 
 // Client
-cep, _ := tunnel.ListenDatagram("udp", ":0", tunnel.WithDatagramOffload())
+cep, _ := tunnel.ListenDatagram("udp", ":0", tunnel.WithDatagramOffload(), tunnel.WithPSK(id, psk))
 go cep.Serve()
 c, _ := tunnel.DialDatagram(cep, serverAddr)
 _ = c.SendBatch([][]byte{p1, p2, p3})
