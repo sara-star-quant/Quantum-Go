@@ -13,10 +13,29 @@ jobs:
     name: License Scan
     uses: ./.github/workflows/license-scan.yml
 
+  # Tests run project and dependency code, so they get a job of their own with a read-only token.
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: Set up Go
+      uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+      with:
+        go-version: '1.26.x'
+        cache: false
+
+    - name: Run tests
+      run: make test
+
   release:
     name: Create Release
     runs-on: ubuntu-latest
-    needs: license-scan
+    needs: [license-scan, test]
     permissions:
       contents: write
       id-token: write
@@ -27,12 +46,13 @@ jobs:
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         fetch-depth: 0
+        persist-credentials: false
 
     - name: Set up Go
       uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
         go-version: '1.26.x'
-        cache: true
+        cache: false # a release build takes nothing that another workflow wrote
 
     - name: Download license scan result
       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
@@ -43,9 +63,6 @@ jobs:
     - name: Get version from tag
       id: get_version
       run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> "$GITHUB_OUTPUT"
-
-    - name: Run tests
-      run: make test
 
     # The SBOM lists the modules and versions the binaries are built from. It is generated from the
     # source tree before the build, so it holds the go.mod dependencies and not the binaries.
@@ -179,6 +196,8 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
 
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
