@@ -7,23 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased][]
 
+## [0.0.44][] - 2026-12-24
+
+**Theme:** Security release that closes gaps in authentication, in stream record binding and in the datagram handshake. Check the upgrade notes if a server relies on a PSK alone or a datagram endpoint has no authentication of its own. Wire protocol 6.2 interoperates with 6.1 and 6.0.
+
 ### Upgrade notes
 
 - A server whose only authentication is a PSK or a `PSKLookup` now refuses clients without one. To keep admitting them, set `AllowUnauthenticated` (`WithAllowUnauthenticated` for datagram). A server with a static key keeps admitting them.
 - `DialDatagram` returns `ErrAuthenticationRequired` on an endpoint with no PSK, pinned server key or opt-out, as `DialWithConfig` does.
 - A datagram endpoint with only a pinned server key takes no inbound handshake. `Accept` returns `ErrAuthenticationRequired`.
-- Wire protocol 6.2. It interoperates with 6.1 and 6.0.
+
+### Security
+
+- Between 6.2 peers, a stream rekey record carries its type in the authenticated data, so a relay cannot turn it into application data. A connection with an older peer stays exposed (GHSA-5c28-34m4-9wm9).
+- A datagram endpoint with only a pinned server key no longer accepts unauthenticated inbound sessions (GHSA-fwh8-chq8-7xpf).
+- A datagram responder sends an address that has not completed the handshake at most three times the handshake bytes it received from it (GHSA-qmp7-qj8m-3jvm). An initiator resends its ClientFinished four times, so a lost one still recovers. An older initiator recovers it less often against an upgraded responder.
+- A datagram connection index skips the cookie gate only for addresses the session knows. Bytes from another address earn no send budget.
 
 ### Fixed
 
-- Between 6.2 peers, a stream rekey record carries its type in the authenticated data, so a relay cannot turn it into application data.
-- A datagram connection index skips the cookie gate only from the session's own address. Bytes from another address earn no send budget.
-
-- `--idle-timeout` ignores a data record with no payload, so a peer cannot hold a `forward` slot by sending one every few seconds.
-- `keygen --force` sets the mode of a replaced key file, so a new secret key never keeps the looser mode of the file it overwrites.
+- A datagram handshake completes when the first ClientHello arrives with an altered sender index.
 - A datagram epoch advance zeroizes the master secret it replaces. A rekey derives the next secret under the session lock, so a close during a rekey cannot hand it zeroed bytes.
 - A datagram responder sets the peer's index before the session becomes visible to the receive loop.
-- A datagram responder sends an address that has not completed the handshake at most three times the handshake bytes it received from it. An initiator resends its ClientFinished four times, so a lost one still recovers. An older initiator recovers it less often against an upgraded responder. No wire change.
+- `--idle-timeout` ignores a data record with no payload, so a peer cannot hold a `forward` slot by sending one every few seconds.
+- `keygen --force` sets the mode of a replaced key file, so a new secret key never keeps the looser mode of the file it overwrites.
+
+### Changed
+
+- Update `golang.org/x/crypto` to 0.62 and `golang.org/x/net` to 0.65.
 
 ### CI
 
@@ -911,7 +922,8 @@ Benchmark results (Apple Silicon M1 Pro, Go 1.26):
 - Basic tunnel API
 - Unit tests for crypto primitives
 
-[Unreleased]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.43...HEAD
+[Unreleased]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.44...HEAD
+[0.0.44]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.43...v0.0.44
 [0.0.43]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.42...v0.0.43
 [0.0.42]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.41...v0.0.42
 [0.0.41]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.40...v0.0.41
