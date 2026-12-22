@@ -120,6 +120,12 @@ func (ds *datagramSession) foreign(src string) bool {
 	return peer == nil || peer.String() != src
 }
 
+// admitsInbound reports whether the endpoint has something to authenticate inbound peers with,
+// or opts out. A pinned server key only authenticates the servers it dials.
+func (e *DatagramEndpoint) admitsInbound() bool {
+	return e.psk != nil || e.pskLookup != nil || e.staticIdentity != nil || e.allowUnauthenticated
+}
+
 // getSession returns the established session, or nil while the handshake is still
 // running. The handshake goroutine publishes it while the receive loop reads it, so
 // access goes through an atomic pointer.

@@ -266,6 +266,9 @@ func (c *DatagramConn) Session() *Session { return c.ds.getSession() }
 // Accept returns the next inbound established datagram session as a DatagramConn,
 // blocking until one is available or the endpoint closes.
 func (e *DatagramEndpoint) Accept() (*DatagramConn, error) {
+	if !e.admitsInbound() {
+		return nil, qerrors.ErrAuthenticationRequired
+	}
 	select {
 	case ds := <-e.acceptCh:
 		return newDatagramConn(e, ds), nil

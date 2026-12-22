@@ -64,7 +64,7 @@ func (e *DatagramEndpoint) deliverHandshake(src net.Addr, h protocol.DatagramHan
 	}
 
 	// RecvIndex 0: only a ClientHello bootstraps a responder.
-	if h.MsgType != protocol.MessageTypeClientHello {
+	if h.MsgType != protocol.MessageTypeClientHello || !e.admitsInbound() {
 		return
 	}
 	if e.registry.wasEstablished(src.String(), msg, time.Now()) {

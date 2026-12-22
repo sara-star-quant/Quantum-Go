@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A server whose only authentication is a PSK or a `PSKLookup` now refuses clients without one. To keep admitting them, set `AllowUnauthenticated` (`WithAllowUnauthenticated` for datagram). A server with a static key keeps admitting them.
 - `DialDatagram` returns `ErrAuthenticationRequired` on an endpoint with no PSK, pinned server key or opt-out, as `DialWithConfig` does.
+- A datagram endpoint with only a pinned server key takes no inbound handshake. `Accept` returns `ErrAuthenticationRequired`.
 - Wire protocol 6.2. It interoperates with 6.1 and 6.0.
 
 ### Fixed
