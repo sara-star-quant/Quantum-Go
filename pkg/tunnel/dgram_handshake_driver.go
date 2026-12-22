@@ -53,6 +53,9 @@ type dgramDriver struct {
 	finishedLeft int
 
 	status driverStatus
+	// advanced reports whether the last inbound message moved the handshake. Only such a
+	// message may set the index the session sends to: a dropped or replayed one proves nothing.
+	advanced bool
 
 	// rxBytes counts the handshake message bytes a responder has received from its peer's
 	// address, which is less than the wire bytes. txBytes counts the wire bytes it has sent
@@ -133,6 +136,7 @@ func (d *dgramDriver) onInbound(typ protocol.MessageType, body []byte) []hsMessa
 // onInboundFrom is onInbound for a message that may come from an address other than the
 // peer's. A foreign one earns no send budget.
 func (d *dgramDriver) onInboundFrom(typ protocol.MessageType, body []byte, foreign bool) []hsMessage {
+	d.advanced = false
 	if d.status == driverFailed {
 		return nil
 	}
@@ -153,6 +157,8 @@ func (d *dgramDriver) onInboundFrom(typ protocol.MessageType, body []byte, forei
 	if out == nil && !complete && !advanced {
 		return nil // dropped
 	}
+
+	d.advanced = advanced || complete
 
 	if complete {
 		return d.onComplete(out)

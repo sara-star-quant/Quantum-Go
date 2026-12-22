@@ -21,6 +21,7 @@ import (
 	"net"
 	"net/netip"
 	"runtime"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -65,6 +66,9 @@ type datagramSession struct {
 	// atomic because the receive loop writes it while the send/rekey goroutines read
 	// it. Access only via currentPeerAddr/setPeerAddr.
 	peerAddr atomic.Pointer[net.Addr]
+	// altSources are the other addresses a dialing index has been taken from, guarded by the
+	// registry lock.
+	altSources []string
 
 	// early holds a few data datagrams that arrive before the responder has verified
 	// ClientFinished (reordering, or a lost ClientFinished that the retransmitted server
@@ -117,6 +121,22 @@ func (ds *datagramSession) setPeerAddr(a net.Addr) { ds.peerAddr.Store(&a) }
 // awaitingReply reports a dialing session whose handshake is still running. A server may answer
 // from another address than the one dialed, so its index counts from any source until then.
 func (ds *datagramSession) awaitingReply() bool { return ds.retryCh != nil && ds.getSession() == nil }
+
+// maxAltSources is how many addresses besides the dialed one a dialing index is taken from.
+const maxAltSources = 4
+
+// admitAlt records src as one of a dialing session's other addresses, up to maxAltSources.
+// The registry calls it under its lock.
+func (ds *datagramSession) admitAlt(src string) bool {
+	if slices.Contains(ds.altSources, src) {
+		return true
+	}
+	if len(ds.altSources) >= maxAltSources {
+		return false
+	}
+	ds.altSources = append(ds.altSources, src)
+	return true
+}
 
 // foreign reports whether src is an address other than the peer's current one.
 func (ds *datagramSession) foreign(src string) bool {
@@ -570,7 +590,7 @@ func (r *connRegistry) knownSource(index uint32, src string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if index != 0 {
-		if ds, ok := r.byIndex[index]; ok && (ds.awaitingReply() || !ds.foreign(src)) {
+		if ds, ok := r.byIndex[index]; ok && (!ds.foreign(src) || ds.awaitingReply() && ds.admitAlt(src)) {
 			return true
 		}
 	}

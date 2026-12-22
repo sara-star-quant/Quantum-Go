@@ -307,8 +307,11 @@ func (l *handshakeLoop) loop(earlyReturn bool) (*Session, error) {
 		armTimer(timer, l.driver.nextWake().Sub(l.driver.now()))
 		select {
 		case m := <-l.ds.inbox:
-			l.notePeerIndex(m)
-			l.send(l.driver.onInboundFrom(m.typ, m.body, m.foreign))
+			out := l.driver.onInboundFrom(m.typ, m.body, m.foreign)
+			if l.driver.advanced {
+				l.notePeerIndex(m) // before the send, which addresses the peer by it
+			}
+			l.send(out)
 		case cookie := <-l.retryCh():
 			l.onRetry(cookie)
 		case <-timer.C:
