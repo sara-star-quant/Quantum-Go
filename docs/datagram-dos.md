@@ -76,6 +76,17 @@ never itself be used as a reflector. A valid cookie replayed from a spoofed
 address also buys nothing: the resulting `ServerHello` goes to the bound address,
 which the off-path attacker cannot receive.
 
+Below the pressure threshold the responder sends its handshake flight to an unverified
+source and retransmits it on a timer. Until an address completes the handshake, the
+responder sends it at most three times the handshake bytes it received from that
+address, the bound QUIC sets before address validation (RFC 9000 section 8.1).
+A hello the initiator retransmits is new input and earns a new answer. The responder's own
+timer cannot recover a lost `ClientFinished` beyond that bound. The initiator sends
+`ClientFinished` again by itself four times on the handshake backoff while it
+lingers. A responder that has completed ignores the copies. The ceiling counts wire
+bytes, so with `WithHandshakePadding` each frame costs a full datagram and a padded
+responder offers fewer retransmits.
+
 ## Tradeoffs and residual gaps
 
 - **Endpoint-wide pressure.** A flood pushes the whole endpoint into
@@ -87,8 +98,10 @@ which the off-path attacker cannot receive.
   and invalidates outstanding cookies, costing one extra `RETRY` round trip on the
   next attempt. Periodic in-process rotation (with a two-generation accept window
   so a rotation does not invalidate in-flight cookies) is future work.
-- **Per-source pressure scoping** and a deeper anti-amplification budget are
-  future refinements.
+- **Per-source pressure scoping** is a future refinement.
+- **Older initiators.** An initiator before this change does not resend
+  `ClientFinished`. Against a responder with this change it recovers a lost
+  `ClientFinished` less often. No wire format changed.
 
 ## Authenticated roaming
 

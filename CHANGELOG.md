@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `keygen --force` sets the mode of a replaced key file, so a new secret key never keeps the looser mode of the file it overwrites.
 - A datagram epoch advance zeroizes the master secret it replaces. A rekey derives the next secret under the session lock, so a close during a rekey cannot hand it zeroed bytes.
 - A datagram responder sets the peer's index before the session becomes visible to the receive loop.
+- A datagram responder sends an address that has not completed the handshake at most three times the handshake bytes it received from it. An initiator resends its ClientFinished four times, so a lost one still recovers. An older initiator recovers it less often against an upgraded responder. No wire change.
 
 ### CI
 

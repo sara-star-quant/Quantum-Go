@@ -403,6 +403,10 @@ medium, adding fragmentation, reassembly, and return-routability anti-DoS. Full 
   stateless Retry frame carrying a cookie the initiator must echo in its next ClientHello, proving it can
   receive at its claimed address before the responder commits handshake state. The Retry is sent only when
   the triggering datagram is at least as large as the Retry, so it cannot amplify.
+- Anti-amplification: until an address completes the handshake, the responder sends it at most three times the
+  handshake bytes it received from that address. The count covers the cached flight and every timer retransmit, in
+  wire bytes (a padded frame costs a full datagram). A ClientHello the initiator retransmits is new input. After it sends ClientFinished, an initiator sends it again
+  four times on its handshake backoff, so a lost ClientFinished does not depend on the responder's retransmits.
 - Records use the same `nonce_prefix || seq` AEAD nonce (the datagram prefix label, Section 5.4) with the
   epoch bound into the AAD (Section 8). Optional per-frame padding to the MTU resists traffic-analysis
   fingerprinting, and an authenticated source-address change (roaming) is accepted without a new handshake.

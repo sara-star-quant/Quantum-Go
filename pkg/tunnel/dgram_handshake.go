@@ -23,6 +23,16 @@ func maxHandshakeFragmentPayload(cookieLen int) int {
 	return constants.DatagramMTU - protocol.DatagramHeaderSize - protocol.DatagramHandshakeExtSize - cookieLen
 }
 
+// handshakeWireSize is the number of bytes fragmentHandshake puts on the wire for a message body
+// of bodyLen bytes (one frame header per fragment, or a full MTU per fragment when padded).
+func handshakeWireSize(bodyLen int, pad bool) int {
+	frames := (bodyLen + maxHandshakeFragmentPayload(0) - 1) / maxHandshakeFragmentPayload(0)
+	if pad {
+		return frames * constants.DatagramMTU
+	}
+	return bodyLen + frames*(protocol.DatagramHeaderSize+protocol.DatagramHandshakeExtSize)
+}
+
 // fragmentHandshake splits a serialized handshake message into one or more
 // datagram HANDSHAKE frames, each within the datagram MTU. base supplies the
 // per-frame header fields (Epoch, RecvIndex, SenderIndex, MsgType, and an

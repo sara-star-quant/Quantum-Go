@@ -165,7 +165,7 @@ func TestDgramHandshakeDriverInitiatorLinger(t *testing.T) {
 	}
 
 	// Linger expiry ends the driver.
-	ic.set(initiator.nextWake())
+	ic.set(initiator.lingerAt)
 	if out := initiator.onTimeout(); out != nil {
 		t.Fatalf("linger-expiry timeout = %v, want nil", out)
 	}
@@ -268,7 +268,7 @@ func TestDgramHandshakeDriverLingerCoversRetransmitWindow(t *testing.T) {
 
 	// Linger must span the responder's full flight retransmit window (MaxRetries
 	// backoffs capped at rtoMax), well beyond the one-RTO old value.
-	got := ini.nextWake().Sub(iclk.now())
+	got := ini.lingerAt.Sub(iclk.now())
 	want := constants.DatagramHandshakeMaxRetries * rtoMax
 	if got != want {
 		t.Fatalf("linger window = %v, want MaxRetries*rtoMax = %v (one rtoMax %v was the buggy value)", got, want, rtoMax)
@@ -276,13 +276,13 @@ func TestDgramHandshakeDriverLingerCoversRetransmitWindow(t *testing.T) {
 
 	// A ServerFinished arriving late but within the window still replays CF.
 	sf := flight[1]
-	iclk.set(ini.nextWake().Add(-time.Millisecond))
+	iclk.set(ini.lingerAt.Add(-time.Millisecond))
 	if out := ini.onInbound(sf.typ, sf.body); len(out) != 1 || out[0].typ != protocol.MessageTypeClientFinished {
 		t.Fatalf("late-but-in-window ServerFinished did not replay ClientFinished: %v", out)
 	}
 
 	// At the window edge the linger ends.
-	iclk.set(ini.nextWake())
+	iclk.set(ini.lingerAt)
 	_ = ini.onTimeout()
 	if !ini.done() {
 		t.Fatal("initiator still lingering after the window expired")

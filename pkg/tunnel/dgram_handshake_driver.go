@@ -46,8 +46,32 @@ type dgramDriver struct {
 	lingerAt    time.Time
 	replaysLeft int
 
+	// finishedAt is when a lingering initiator next resends its ClientFinished unprompted
+	// (zero = no more resends), finishedRTO the gap after that, finishedLeft the resends left.
+	finishedAt   time.Time
+	finishedRTO  time.Duration
+	finishedLeft int
+
 	status driverStatus
+
+	// rxBytes counts the handshake message bytes a responder has received from its peer's
+	// address, which is less than the wire bytes. txBytes counts the wire bytes it has sent
+	// back. Until the address completes the handshake it is unverified (a hello carries a
+	// forgeable source), so txBytes stays within unverifiedSendFactor times rxBytes.
+	rxBytes, txBytes int
+	pad              bool // the endpoint pads handshake frames to the MTU, so each costs a full MTU on the wire
 }
+
+// finishedResends is how many times an initiator sends its ClientFinished again without being
+// asked. The responder's own retransmits stop at the unverifiedSendFactor ceiling, so a lost
+// ClientFinished needs this second path. A responder that already completed ignores the copies.
+const finishedResends = 4
+
+// unverifiedSendFactor is the ceiling on what a responder sends to an address that has not
+// completed the handshake, as a multiple of what that address sent. It is the same bound QUIC
+// sets before address validation (RFC 9000 section 8.1): a forged hello then reflects at most
+// three times its own size, where the retransmit schedule alone would reflect nine flights.
+const unverifiedSendFactor = 3
 
 func initialRTO() time.Duration {
 	return time.Duration(constants.DatagramHandshakeInitialTimeoutMillis) * time.Millisecond
@@ -110,6 +134,7 @@ func (d *dgramDriver) onInbound(typ protocol.MessageType, body []byte) []hsMessa
 		return nil // initiator (or expired responder) is done; ignore further input
 	}
 
+	d.rxBytes += len(body)
 	before := d.fsm.state()
 	hrrBefore := d.fsm.hs.hrrDone
 	out, complete := d.fsm.onMessage(typ, body)
@@ -128,7 +153,7 @@ func (d *dgramDriver) onInbound(typ protocol.MessageType, body []byte) []hsMessa
 		d.rto = d.rtoInitial
 		d.retries = 0
 		d.armRetransmit()
-		return out // nil when the step produced no message (initiator awaiting ServerFinished)
+		return d.capUnverified(out) // nil when the step produced no message (initiator awaiting ServerFinished)
 	}
 	// Replay: peer retransmitted; resend cached without touching our backoff or
 	// ceiling. During linger this is the recovery path, bounded by the cap.
@@ -138,7 +163,26 @@ func (d *dgramDriver) onInbound(typ protocol.MessageType, body []byte) []hsMessa
 		}
 		d.replaysLeft--
 	}
-	return out
+	return d.capUnverified(out)
+}
+
+// capUnverified withholds msgs when sending them would take a responder past
+// unverifiedSendFactor times the bytes received. A withheld retransmit still counts against
+// the retry ceiling, so the handshake fails and frees its slot on schedule. The initiator and
+// a responder that has completed the handshake send without a cap.
+func (d *dgramDriver) capUnverified(msgs []hsMessage) []hsMessage {
+	if d.fsm.role != RoleResponder || d.status == driverEstablished {
+		return msgs
+	}
+	n := 0
+	for _, m := range msgs {
+		n += handshakeWireSize(len(m.body), d.pad)
+	}
+	if d.txBytes+n > unverifiedSendFactor*d.rxBytes {
+		return nil
+	}
+	d.txBytes += n
+	return msgs
 }
 
 // onComplete records establishment and, for the initiator, opens the bounded
@@ -154,6 +198,9 @@ func (d *dgramDriver) onComplete(final []hsMessage) []hsMessage {
 		// is recovered by replay rather than timing out.
 		d.lingerAt = d.now().Add(time.Duration(d.maxRetries) * d.rtoMax)
 		d.replaysLeft = constants.DatagramHandshakeLingerReplays
+		d.finishedRTO = d.rtoInitial
+		d.finishedLeft = finishedResends
+		d.finishedAt = d.now().Add(d.finishedRTO)
 	}
 	return final
 }
@@ -169,6 +216,16 @@ func (d *dgramDriver) onTimeout() []hsMessage {
 		return nil
 	}
 
+	if d.lingering() && !d.finishedAt.IsZero() && !now.Before(d.finishedAt) {
+		d.finishedLeft--
+		d.finishedRTO = min(d.finishedRTO*2, d.rtoMax)
+		d.finishedAt = now.Add(d.finishedRTO)
+		if d.finishedLeft <= 0 {
+			d.finishedAt = time.Time{}
+		}
+		return d.fsm.cached
+	}
+
 	if d.status == driverRunning && !d.retransmitAt.IsZero() && !now.Before(d.retransmitAt) {
 		d.retries++
 		if d.retries > d.maxRetries {
@@ -178,7 +235,7 @@ func (d *dgramDriver) onTimeout() []hsMessage {
 		}
 		d.rto = min(d.rto*2, d.rtoMax)
 		d.armRetransmit()
-		return d.fsm.cached
+		return d.capUnverified(d.fsm.cached)
 	}
 	return nil
 }
@@ -190,6 +247,9 @@ func (d *dgramDriver) nextWake() time.Time {
 	case d.status == driverRunning:
 		return d.retransmitAt
 	case d.lingering():
+		if !d.finishedAt.IsZero() && d.finishedAt.Before(d.lingerAt) {
+			return d.finishedAt
+		}
 		return d.lingerAt
 	default:
 		return time.Time{}

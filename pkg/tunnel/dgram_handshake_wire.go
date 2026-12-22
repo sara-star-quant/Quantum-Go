@@ -222,6 +222,7 @@ func (e *DatagramEndpoint) retryCeiling() int {
 // configured RTO cannot be dropped on the way to the driver.
 func (e *DatagramEndpoint) newDriver(session *Session) *dgramDriver {
 	d := newDgramDriverWithRTO(session, nil, e.rtoInitial, e.rtoMax)
+	d.pad = e.padHandshake
 	if e.maxRetries > 0 {
 		d.maxRetries = e.maxRetries
 	}
