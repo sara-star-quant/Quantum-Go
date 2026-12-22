@@ -125,13 +125,13 @@ func (ds *datagramSession) awaitingReply() bool { return ds.retryCh != nil && ds
 // maxAltSources is how many addresses besides the dialed one a dialing index is taken from.
 const maxAltSources = 4
 
-// admitAlt records src as one of a dialing session's other addresses, up to maxAltSources.
-// The registry calls it under its lock.
+// admitAlt reports whether src is one of a dialing session's other addresses. New ones are
+// recorded while the handshake runs, up to maxAltSources. The registry calls it under its lock.
 func (ds *datagramSession) admitAlt(src string) bool {
 	if slices.Contains(ds.altSources, src) {
 		return true
 	}
-	if len(ds.altSources) >= maxAltSources {
+	if !ds.awaitingReply() || len(ds.altSources) >= maxAltSources {
 		return false
 	}
 	ds.altSources = append(ds.altSources, src)
@@ -590,7 +590,7 @@ func (r *connRegistry) knownSource(index uint32, src string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if index != 0 {
-		if ds, ok := r.byIndex[index]; ok && (!ds.foreign(src) || ds.awaitingReply() && ds.admitAlt(src)) {
+		if ds, ok := r.byIndex[index]; ok && (!ds.foreign(src) || ds.admitAlt(src)) {
 			return true
 		}
 	}

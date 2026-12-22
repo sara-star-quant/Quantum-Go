@@ -101,7 +101,10 @@ responder offers fewer retransmits.
 - **Per-source pressure scoping** is a future refinement.
 - **Address change under pressure.** A connection index skips the cookie gate only from the
   session's own address. After a NAT rebind, a rekey fragment from the new address waits
-  until an authenticated data frame moves the session's address.
+  until an authenticated data frame moves the session's address. A dialing session also takes
+  its index from up to four other addresses seen during the handshake. Someone who reads the
+  index can fill those four, which blocks a server replying from another address while the
+  endpoint is under pressure.
 - **Older initiators.** An initiator before this change does not resend
   `ClientFinished`. Against a responder with this change it recovers a lost
   `ClientFinished` less often. No wire format changed.

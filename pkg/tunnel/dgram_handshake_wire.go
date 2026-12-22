@@ -297,6 +297,17 @@ func (l *handshakeLoop) notePeerIndex(m inboundMsg) {
 	}
 }
 
+// deliver feeds one message to the driver and sends what it answers.
+func (l *handshakeLoop) deliver(m inboundMsg) {
+	out := l.driver.onInboundFrom(m.typ, m.body, m.foreign)
+	stored := l.peerIndex
+	l.notePeerIndex(m) // the answer goes to the index that asked
+	l.send(out)
+	if !l.driver.advanced {
+		l.peerIndex = stored // a replayed or dropped message proves nothing
+	}
+}
+
 // loop services the handshake until the driver is done. With earlyReturn it hands the
 // remaining linger to a goroutine and returns the session the moment it is established.
 func (l *handshakeLoop) loop(earlyReturn bool) (*Session, error) {
@@ -307,11 +318,7 @@ func (l *handshakeLoop) loop(earlyReturn bool) (*Session, error) {
 		armTimer(timer, l.driver.nextWake().Sub(l.driver.now()))
 		select {
 		case m := <-l.ds.inbox:
-			out := l.driver.onInboundFrom(m.typ, m.body, m.foreign)
-			if l.driver.advanced {
-				l.notePeerIndex(m) // before the send, which addresses the peer by it
-			}
-			l.send(out)
+			l.deliver(m)
 		case cookie := <-l.retryCh():
 			l.onRetry(cookie)
 		case <-timer.C:
