@@ -43,6 +43,7 @@ cd "$W/src"
 printf '#!/bin/sh\ntouch "$MARK"\necho v1.0.0 0123456789ab\n' >"quantum-tunnel-$os-$arch"
 touch LICENSE NOTICE THIRD_PARTY_NOTICES.md
 for p in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64; do
+	echo "$p" >PLATFORM # tells the archives apart
 	tar -czf "$W/good/quantum-tunnel-1.0.0-$p.tar.gz" ./*
 done
 cd "$W/good"
@@ -73,6 +74,9 @@ check "genuine release" ok :
 check "archive removed" reject 'rm quantum-tunnel-1.0.0-linux-arm64.tar.gz*; unlist quantum-tunnel-1.0.0-linux-arm64.tar.gz'
 check "every archive removed" reject 'rm quantum-tunnel-*; relist 2>/dev/null || true'
 check "extra asset" reject 'echo x >install.sh'
+check "unlisted SBOM replaced" reject 'unlist sbom.spdx.json; echo "{\"spdxVersion\":\"SPDX-2.3\",\"packages\":[1,2]}" >sbom.spdx.json'
+check "SBOM replaced and relisted" reject 'echo "{\"spdxVersion\":\"SPDX-2.3\",\"packages\":[1,2]}" >sbom.spdx.json; relist'
+check "archives swapped and relisted" reject 'cd . && mv quantum-tunnel-1.0.0-linux-amd64.tar.gz t; mv quantum-tunnel-1.0.0-linux-arm64.tar.gz quantum-tunnel-1.0.0-linux-amd64.tar.gz; mv t quantum-tunnel-1.0.0-linux-arm64.tar.gz; relist'
 
 # CASES
 

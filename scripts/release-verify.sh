@@ -6,8 +6,8 @@
 #   scripts/release-verify.sh v0.0.31 --dir DIR     check assets already downloaded into DIR
 #
 # Checks: every asset matches checksums-sha256.txt and every archive is listed in it; each
-# archive has a build provenance attestation whose workflow identity names this tag; the SBOM
-# parses; the Go module proxy resolves the tag to the tagged commit; the archive for this
+# archive, the checksum file and the SBOM have a build provenance attestation whose workflow
+# identity names this tag; the SBOM parses; the Go module proxy resolves the tag to the tagged commit; the archive for this
 # platform carries LICENSE, NOTICE and the third-party notices and its binary reports the tag
 # and the tagged commit. Needs gh (logged in), curl, python3 and tar. Exits non-zero on the
 # first class of failure it cannot excuse; it prints every check it ran.
@@ -79,7 +79,7 @@ done
 # Checksums: every listed file verifies, and every archive is listed.
 if [ -f checksums-sha256.txt ]; then
 	if out=$(sha_check checksums-sha256.txt); then pass "all listed assets match checksums-sha256.txt"; else fail "checksum mismatch: $(printf '%s' "$out" | grep -v ': OK$' | head -3 | tr '\n' ' ')"; fi
-	for f in quantum-tunnel-*.tar.gz quantum-tunnel-*.zip; do
+	for f in $archives sbom.spdx.json; do
 		[ -e "$f" ] || continue
 		if grep -q " $f\$" checksums-sha256.txt; then pass "$f is listed"; else fail "$f is not in checksums-sha256.txt"; fi
 	done
@@ -87,8 +87,9 @@ else
 	fail "checksums-sha256.txt is missing"
 fi
 
-# Attestation per archive: the signing workflow must be release.yml at this tag.
-for f in quantum-tunnel-*.tar.gz quantum-tunnel-*.zip; do
+# Attestation per signed asset: the signing workflow must be release.yml at this tag. The
+# attested checksum file is what binds each asset to its name.
+for f in $archives checksums-sha256.txt sbom.spdx.json; do
 	[ -e "$f" ] || continue
 	id=$(gh attestation verify "$f" -R "$REPO" --format json 2>/dev/null | python3 -I -c '
 import sys, json
