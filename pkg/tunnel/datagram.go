@@ -1230,7 +1230,11 @@ func (e *DatagramEndpoint) routeDatagram(src net.Addr, data []byte) error {
 			return perr
 		}
 		ds := e.registry.lookup(hdr.RecvIndex)
-		if ds == nil || ds.getSession() == nil {
+		if ds == nil {
+			return nil
+		}
+		// A server may close before the client publishes its session: hold the CLOSE like early data.
+		if ds.getSession() == nil && (ds.stashEarly(data, src) || ds.getSession() == nil) {
 			return nil
 		}
 		// A CLOSE is authenticated like a data frame (AEAD tag over the header):
