@@ -115,13 +115,16 @@ PROJECT:
     Both algorithms feed the key (the either-one claim has no proof yet). Against a quantum computer only ML-KEM protects`)
 }
 
+// defaultObsAddr keeps the demo's metrics and health endpoints, which take no credentials, on loopback.
+const defaultObsAddr = "localhost:9090"
+
 func demoCommand() {
 	fs := flag.NewFlagSet("demo", flag.ExitOnError)
 	mode := fs.String("mode", "server", "Mode: server or client")
 	addr := fs.String("addr", "localhost:8443", "Address to listen/connect")
 	message := fs.String("message", "Hello from quantum-tunnel!", "Message to send (client mode)")
 	verbose := fs.Bool("verbose", false, "Verbose output")
-	obsAddr := fs.String("obs-addr", ":9090", "Observability server address (server mode). Empty disables")
+	obsAddr := fs.String("obs-addr", defaultObsAddr, "Observability server address (server mode). Empty disables")
 	logLevel := fs.String("log-level", "warn", "Log level: debug, info, warn, error, silent")
 	logFormat := fs.String("log-format", "text", "Log format: text or json")
 	tracing := fs.String("tracing", "none", "Tracing mode: none, simple, otel (requires -tags otel)")

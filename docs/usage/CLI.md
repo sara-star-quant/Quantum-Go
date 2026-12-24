@@ -40,10 +40,10 @@ Expose Prometheus metrics and health endpoints alongside the demo server:
 
 ```bash
 # Start demo server with observability endpoints
-quantum-tunnel demo --mode server --addr :8443 --obs-addr :9090
+quantum-tunnel demo --mode server --addr :8443 --obs-addr localhost:9090
 ```
 
-Set `--obs-addr ""` to disable the observability server.
+The endpoints take no credentials and listen on loopback by default. Set `--obs-addr ""` to disable the observability server.
 
 Endpoints:
 - `http://localhost:9090/metrics` (Prometheus)
