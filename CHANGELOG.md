@@ -32,13 +32,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### CI
 
 - The release workflow runs tests in a read-only job. The job that signs keeps no checkout credential and restores no build cache.
-- The release verifier requires every expected asset and rejects any other.
-- The release verifier checks the attestation of the checksum file and the SBOM.
-- The release verifier checks the signature bundles and the provenance bundle.
-- CI runs a pinned govulncheck outside the shared Go cache.
 - The release workflow generates the SBOM in a read-only job.
-- The release verifier checks the provenance bundle against the tag and uses it when cosign is absent.
-- The release verifier accepts older releases that never published signature bundles or an SBOM.
+- The release verifier requires the exact asset set, then checks attestations, signature bundles and provenance against the tag. It still accepts older releases that published neither signatures nor an SBOM.
+- CI runs a pinned govulncheck outside the shared Go cache.
 
 ## [0.0.44][] - 2026-12-24
 
