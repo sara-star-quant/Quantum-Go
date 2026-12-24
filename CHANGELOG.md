@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A datagram CLOSE that arrives before the client publishes its session now closes it. Before, the client dropped it and stayed connected.
 - A datagram client records a server reply address before cookie pressure starts, so later pressure does not challenge it.
 - A forwarded TCP connection cut by a reload, a lifetime limit or a shutdown now ends in a reset, so the application does not read a partial stream as complete.
+- Forward mode passes a half-close on to a Unix socket, so a service there sees the end of the request.
 
 ### CI
 

@@ -540,8 +540,8 @@ func pipe(conn net.Conn, t *tunnel.Tunnel, idle time.Duration) (sent, recv int64
 					atomic.AddInt64(&recv, int64(len(data)-1))
 				}
 			case frameEOF:
-				if tc, ok := conn.(*net.TCPConn); ok {
-					_ = tc.CloseWrite()
+				if cw, ok := conn.(interface{ CloseWrite() error }); ok { // TCP and Unix sockets
+					_ = cw.CloseWrite()
 				}
 				halfDone()
 			default:
