@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A datagram responder that cannot answer a ClientHello drops it whole, so the genuine one that follows still completes.
 - The handshake rejects a HelloRetryRequest for the suite the client already offered. It also rejects a retried ClientHello in a suite the server did not ask for.
 - A datagram CLOSE that arrives before the client publishes its session now closes it. Before, the client dropped it and stayed connected.
+- A datagram client records a server reply address before cookie pressure starts, so later pressure does not challenge it.
 
 ### CI
 

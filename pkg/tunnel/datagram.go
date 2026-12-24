@@ -1284,10 +1284,8 @@ func (e *DatagramEndpoint) routeDatagram(src net.Addr, data []byte) error {
 // triggering datagram, so RETRY can never be an amplifier. It returns true when
 // the caller must drop the frame.
 func (e *DatagramEndpoint) cookieGateRejects(src net.Addr, h protocol.DatagramHandshakeHeader, data []byte) bool {
-	if !e.underCookiePressure() {
-		return false
-	}
-	if e.registry.knownSource(h.RecvIndex, src.String()) {
+	// knownSource also records a dialing session's reply addresses, so ask before looking at pressure.
+	if e.registry.knownSource(h.RecvIndex, src.String()) || !e.underCookiePressure() {
 		return false
 	}
 	if e.cookie.verify(src, h.Cookie) {

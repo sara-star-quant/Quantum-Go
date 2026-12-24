@@ -4,6 +4,8 @@ import (
 	"net"
 	"testing"
 	"time"
+
+	"github.com/sara-star-quant/quantum-go/pkg/protocol"
 )
 
 // repliesElsewhere sends from a second socket, as a multihomed server or a load balancer does.
@@ -62,5 +64,35 @@ func TestForeignMessageDoesNotMoveThePeerIndex(t *testing.T) {
 	l.notePeerIndex(inboundMsg{sender: 9})
 	if l.peerIndex != 9 {
 		t.Fatalf("peer index = %d, want 9", l.peerIndex)
+	}
+}
+
+// A second reply address seen during the handshake still passes when cookie pressure starts later.
+func TestReplyAddressSeenBeforePressureStaysKnown(t *testing.T) {
+	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ep, err := NewDatagramEndpoint(pc, WithAllowUnauthenticated())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = ep.Close() }()
+	ds := &datagramSession{retryCh: make(chan []byte, 1), closed: make(chan struct{})}
+	ds.setPeerAddr(pc.LocalAddr())
+	idx, err := ep.registry.add(ds)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 2), Port: 9}
+	h := protocol.DatagramHandshakeHeader{DatagramHeader: protocol.DatagramHeader{RecvIndex: idx}}
+	if ep.cookieGateRejects(other, h, nil) {
+		t.Fatal("rejected with no pressure")
+	}
+	ours, _ := datagramSessionPair(t)
+	ds.setSession(ours)
+	ep.cookiePressureHighWater = 0
+	if ep.cookieGateRejects(other, h, nil) {
+		t.Fatal("the address the flight came from is challenged once pressure starts")
 	}
 }
