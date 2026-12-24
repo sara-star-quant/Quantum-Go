@@ -38,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI runs a pinned govulncheck outside the shared Go cache.
 - The release workflow generates the SBOM in a read-only job.
 - The release verifier checks the provenance bundle against the tag and uses it when cosign is absent.
+- The release verifier accepts older releases that never published signature bundles or an SBOM.
 
 ## [0.0.44][] - 2026-12-24
 

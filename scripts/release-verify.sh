@@ -71,7 +71,10 @@ done
 for f in $archives; do
 	[ -f "$f" ] || fail "$f is missing"
 done
-signed="$archives checksums-sha256.txt sbom.spdx.json"
+# Signature bundles ship from v0.0.17 and the SBOM from v0.0.28.
+since() { [ "$(printf '%s\n' "$1" "$VER" | sort -V | head -1)" = "$1" ]; }
+signed="$archives checksums-sha256.txt"
+if since 0.0.28 || [ -e sbom.spdx.json ]; then signed="$signed sbom.spdx.json"; fi
 allowed="$signed provenance.intoto.jsonl scancode.json"
 for f in $signed; do allowed="$allowed $f.sigstore.json"; done
 for f in *; do
@@ -123,6 +126,7 @@ cosign=${COSIGN:-cosign}
 for f in $signed; do
 	[ -e "$f" ] || continue
 	if [ ! -f "$f.sigstore.json" ]; then
+		since 0.0.17 || continue
 		fail "$f.sigstore.json is missing"
 	elif ! command -v "$cosign" >/dev/null 2>&1; then
 		echo "SKIP  cosign not found, $f.sigstore.json not verified"
@@ -155,7 +159,7 @@ d = json.load(open("sbom.spdx.json"))
 assert d["spdxVersion"].startswith("SPDX-")
 assert len(d["packages"]) > 0
 print(len(d["packages"]))' 2>/dev/null); then pass "SBOM parses ($n packages)"; else fail "SBOM does not parse"; fi
-else
+elif since 0.0.28; then
 	fail "sbom.spdx.json is missing"
 fi
 

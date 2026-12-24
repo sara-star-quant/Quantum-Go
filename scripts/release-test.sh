@@ -94,6 +94,16 @@ export COSIGN=no-such-cosign
 check "genuine release, no cosign" ok :
 check "provenance bundle lacks the SBOM, no cosign" reject 'echo genuine partial >provenance.intoto.jsonl'
 unset COSIGN
+# old TAG: the release as that version published it, under its own version number.
+old() {
+	for f in quantum-tunnel-1.0.0-*; do mv "$f" "${f/1.0.0/${1#v}}"; done
+	sum ./*.tar.gz ./*.zip $(ls sbom.spdx.json 2>/dev/null) | sed 's| \./| |' >checksums-sha256.txt
+	sum checksums-sha256.txt >>"$GENUINE"
+}
+FAKE_TAG=v0.0.16 check "release before signature bundles and SBOM" ok 'rm ./*.sigstore.json sbom.spdx.json provenance.intoto.jsonl; old v0.0.16'
+FAKE_TAG=v0.0.27 check "release before the SBOM" ok 'rm sbom.spdx.json*; old v0.0.27'
+FAKE_TAG=v0.0.28 check "SBOM removed" reject 'rm sbom.spdx.json*; old v0.0.28'
+FAKE_TAG=v0.0.17 check "bundles removed" reject 'rm ./*.sigstore.json; old v0.0.17'
 
 # CASES
 
