@@ -98,9 +98,31 @@ wf() {
 	if [ "$got" != "$1" ]; then echo "FAIL $2 $3: got $got"; failed=1; fi
 }
 mkdir "$W/bad"
-printf '  release:\n    - uses: anchore/sbom-action\n    - run: go run x/y@latest\n  publish-docker:\n' >"$W/bad/release.yml"
+printf '  release:\n    - name: Build release binaries\n    - uses: actions/download-artifact\n    - uses: anchore/sbom-action\n    - run: go run x/y@latest\n  publish-docker:\n' >"$W/bad/release.yml"
 wf ok pinned "$ROOT/.github/workflows"
 wf reject pinned "$W/bad"
 wf reject pinned "$W/absent"
+
+# The job that signs runs no downloaded scanner: the SBOM comes from a read-only job.
+signer_clean() {
+	job=$(sed -n '/^  release:/,/^  publish-docker:/p' "$1/release.yml") && [ -n "$job" ] &&
+		no_match 'anchore/' <<<"$job"
+}
+wf ok signer_clean "$ROOT/.github/workflows"
+wf reject signer_clean "$W/bad"
+wf reject signer_clean "$W/absent"
+
+# Another job's artifact lands outside the source tree, after the build.
+downloads_outside() {
+	awk '/^  release:/ { on = 1 } /^  publish-docker:/ { on = 0 }
+		!on { next }
+		/name: Build release binaries/ { built = 1 }
+		/actions\/download-artifact@/ { n++; if (!built) bad = 1 }
+		/path: \$\{\{ runner\.temp \}\}/ { temp++ }
+		END { exit !(n > 0 && n == temp && !bad) }' "$1/release.yml"
+}
+wf ok downloads_outside "$ROOT/.github/workflows"
+wf reject downloads_outside "$W/bad"
+wf reject downloads_outside "$W/absent"
 
 [ "$failed" -eq 0 ] && echo "release tests passed"
