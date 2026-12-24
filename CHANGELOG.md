@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The release verifier requires every expected asset and rejects any other.
 - The release verifier checks the attestation of the checksum file and the SBOM.
 - The release verifier checks the signature bundles and the provenance bundle.
+- CI runs a pinned govulncheck outside the shared Go cache.
 
 ## [0.0.44][] - 2026-12-24
 

@@ -178,10 +178,10 @@ jobs:
         with:
           go-version: "1.26.x"
           check-latest: true # runner images lag on patch releases, and this job reports stdlib fixes
-          cache: true
+          cache: false # its tool build stays out of the cache the other jobs restore
 
       - name: Run govulncheck
-        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
   fips:
     name: FIPS Build & Test

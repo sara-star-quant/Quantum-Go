@@ -83,4 +83,24 @@ check "provenance bundle replaced" reject 'echo bad >provenance.intoto.jsonl'
 
 # CASES
 
+# Workflow checks pass only when grep finds nothing (exit 1). A match or an error fails.
+no_match() {
+	rc=0
+	grep -qE "$1" "${@:2}" || rc=$?
+	[ "$rc" -eq 1 ]
+}
+# Every tool a workflow installs names a version.
+pinned() { no_match '(go (run|install)|pip install)[^#]*@latest' "$1"/*.yml; }
+# wf ok|reject CHECK DIR
+wf() {
+	got=reject
+	"$2" "$3" 2>/dev/null && got=ok
+	if [ "$got" != "$1" ]; then echo "FAIL $2 $3: got $got"; failed=1; fi
+}
+mkdir "$W/bad"
+printf '  release:\n    - uses: anchore/sbom-action\n    - run: go run x/y@latest\n  publish-docker:\n' >"$W/bad/release.yml"
+wf ok pinned "$ROOT/.github/workflows"
+wf reject pinned "$W/bad"
+wf reject pinned "$W/absent"
+
 [ "$failed" -eq 0 ] && echo "release tests passed"
