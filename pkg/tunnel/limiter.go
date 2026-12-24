@@ -54,6 +54,43 @@ func (l *IPRateLimiter) ReleaseConnection(ip string) {
 	}
 }
 
+// maxHandshakeSources bounds the per-address table of sourceLimiter.
+const maxHandshakeSources = 4096
+
+// sourceLimiter keeps one HandshakeLimiter per source address.
+type sourceLimiter struct {
+	mu      sync.Mutex
+	rate    float64
+	buckets map[string]*HandshakeLimiter
+}
+
+func newSourceLimiter(rate float64) *sourceLimiter {
+	return &sourceLimiter{rate: rate, buckets: make(map[string]*HandshakeLimiter)}
+}
+
+// allow takes one token from the bucket of key. A full table drops the refilled buckets; if none
+// has refilled, a new key goes unrecorded and only the global limit applies to it.
+// ponytail: the sweep is O(maxHandshakeSources) per new key while the table is full; an LRU if it shows up.
+func (l *sourceLimiter) allow(key string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	b := l.buckets[key]
+	if b == nil {
+		if len(l.buckets) >= maxHandshakeSources {
+			for k, old := range l.buckets {
+				if old.tokens+time.Since(old.lastRefill).Seconds()*old.rate >= float64(old.burst) {
+					delete(l.buckets, k)
+				}
+			}
+		}
+		b = NewHandshakeLimiter(l.rate, max(1, int(l.rate)))
+		if len(l.buckets) < maxHandshakeSources {
+			l.buckets[key] = b
+		}
+	}
+	return b.AllowHandshake()
+}
+
 // HandshakeLimiter limits the rate of handshakes using a token bucket algorithm.
 type HandshakeLimiter struct {
 	mu         sync.Mutex

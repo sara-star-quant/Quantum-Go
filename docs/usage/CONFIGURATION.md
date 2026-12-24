@@ -125,6 +125,11 @@ config.RateLimit.HandshakeRateLimit = 5.0
 // Burst allowance for handshakes
 config.RateLimit.HandshakeBurst = 10
 
+// Handshake rate limit per address (IPv6: per /64), off by default, with a burst of the same
+// number and at least 1. Set it below HandshakeRateLimit so that one source cannot use up the
+// global allowance. Clients behind one NAT or proxy share it. Stream listeners only.
+config.RateLimit.HandshakeRateLimitPerIP = 1.0
+
 // Connections allowed mid-handshake or waiting for Accept at once (default 1024).
 // Beyond this, new connections are closed on arrival.
 config.MaxPendingHandshakes = 256

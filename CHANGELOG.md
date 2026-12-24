@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased][]
 
+### Added
+
+- `RateLimit.HandshakeRateLimitPerIP` limits how many handshakes per second one address may start on a stream listener. It is off by default.
+
 ### Fixed
 
 - A datagram frame sent during a rekey carries the epoch of the key that sealed it.

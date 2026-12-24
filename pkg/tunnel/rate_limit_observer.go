@@ -21,6 +21,6 @@ type HandshakeLoadObserver interface {
 type RateLimitObserver interface {
 	// OnConnectionRateLimit is called when a connection is rejected due to per-IP limits.
 	OnConnectionRateLimit(remoteIP string)
-	// OnHandshakeRateLimit is called when a handshake is rejected due to global limits.
+	// OnHandshakeRateLimit is called when a handshake is rejected due to the global or per-address limit.
 	OnHandshakeRateLimit(remoteIP string)
 }

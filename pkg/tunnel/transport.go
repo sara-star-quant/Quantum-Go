@@ -235,6 +235,12 @@ type RateLimitConfig struct {
 	// HandshakeBurst is the maximum burst of handshakes allowed.
 	// If 0, defaults to 1 when HandshakeRateLimit is set.
 	HandshakeBurst int
+
+	// HandshakeRateLimitPerIP is the maximum number of handshakes per second from one address
+	// (IPv6: one /64), with a burst of the same number and at least 1. A refused handshake takes
+	// nothing from the global limit. Clients behind one NAT or proxy share the allowance.
+	// Stream listeners only. 0 means no limit.
+	HandshakeRateLimitPerIP float64
 }
 
 // DefaultTransportConfig returns sensible defaults.
@@ -1329,6 +1335,7 @@ type Listener struct {
 
 	ipLimiter        *IPRateLimiter
 	handshakeLimiter *HandshakeLimiter
+	sourceLimiter    *sourceLimiter
 
 	startOnce sync.Once
 	results   chan acceptResult
@@ -1618,7 +1625,9 @@ func (l *Listener) createSession() (*Session, error) {
 
 // performHandshake checks handshake rate limit and performs the handshake.
 func (l *Listener) performHandshake(session *Session, conn net.Conn, remoteIP string) error {
-	if l.handshakeLimiter != nil && !l.handshakeLimiter.AllowHandshake() {
+	// The per-address check comes first, so a refused source spends no global token.
+	if (l.sourceLimiter != nil && !l.sourceLimiter.allow(addrKey(conn.RemoteAddr().String()))) ||
+		(l.handshakeLimiter != nil && !l.handshakeLimiter.AllowHandshake()) {
 		if l.config.RateLimitObserver != nil {
 			l.config.RateLimitObserver.OnHandshakeRateLimit(remoteIP)
 		}
@@ -1687,6 +1696,12 @@ func (l *Listener) SetConfig(config TransportConfig) {
 		l.handshakeLimiter = NewHandshakeLimiter(config.RateLimit.HandshakeRateLimit, config.RateLimit.HandshakeBurst)
 	} else {
 		l.handshakeLimiter = nil
+	}
+
+	if config.RateLimit.HandshakeRateLimitPerIP > 0 {
+		l.sourceLimiter = newSourceLimiter(config.RateLimit.HandshakeRateLimitPerIP)
+	} else {
+		l.sourceLimiter = nil
 	}
 }
 
