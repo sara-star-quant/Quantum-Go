@@ -77,6 +77,9 @@ check "extra asset" reject 'echo x >install.sh'
 check "unlisted SBOM replaced" reject 'unlist sbom.spdx.json; echo "{\"spdxVersion\":\"SPDX-2.3\",\"packages\":[1,2]}" >sbom.spdx.json'
 check "SBOM replaced and relisted" reject 'echo "{\"spdxVersion\":\"SPDX-2.3\",\"packages\":[1,2]}" >sbom.spdx.json; relist'
 check "archives swapped and relisted" reject 'cd . && mv quantum-tunnel-1.0.0-linux-amd64.tar.gz t; mv quantum-tunnel-1.0.0-linux-arm64.tar.gz quantum-tunnel-1.0.0-linux-amd64.tar.gz; mv t quantum-tunnel-1.0.0-linux-arm64.tar.gz; relist'
+check "signature bundle removed" reject 'rm sbom.spdx.json.sigstore.json'
+check "signature bundle replaced" reject 'echo bad >checksums-sha256.txt.sigstore.json'
+check "provenance bundle replaced" reject 'echo bad >provenance.intoto.jsonl'
 
 # CASES
 

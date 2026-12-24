@@ -9,7 +9,9 @@
 # archive, the checksum file and the SBOM have a build provenance attestation whose workflow
 # identity names this tag; the SBOM parses; the Go module proxy resolves the tag to the tagged commit; the archive for this
 # platform carries LICENSE, NOTICE and the third-party notices and its binary reports the tag
-# and the tagged commit. Needs gh (logged in), curl, python3 and tar. Exits non-zero on the
+# and the tagged commit. The cosign bundles are
+# checked when cosign is installed, the provenance bundle when the release has one. Needs gh
+# (logged in), curl, python3 and tar. Exits non-zero on the
 # first class of failure it cannot excuse; it prints every check it ran.
 set -uo pipefail
 
@@ -104,6 +106,30 @@ except Exception:
 	*) fail "$f attested by an unexpected identity: $id" ;;
 	esac
 done
+
+# The cosign bundle beside each signed asset, and the provenance bundle shipped with the release.
+for f in $archives checksums-sha256.txt sbom.spdx.json; do
+	[ -e "$f" ] || continue
+	if [ ! -f "$f.sigstore.json" ]; then
+		fail "$f.sigstore.json is missing"
+	elif ! command -v cosign >/dev/null 2>&1; then
+		echo "SKIP  cosign not found, $f.sigstore.json not verified"
+	elif cosign verify-blob --bundle "$f.sigstore.json" \
+		--certificate-identity "https://github.com/$REPO/.github/workflows/release.yml@refs/tags/$TAG" \
+		--certificate-oidc-issuer https://token.actions.githubusercontent.com "$f" >/dev/null 2>&1; then
+		pass "$f signature bundle verifies"
+	else
+		fail "$f signature bundle does not verify"
+	fi
+done
+# The workflow publishes without it when the attest step leaves no bundle, so absence is not a failure.
+if [ -f provenance.intoto.jsonl ] && [ -f checksums-sha256.txt ]; then
+	if gh attestation verify checksums-sha256.txt -R "$REPO" --bundle provenance.intoto.jsonl >/dev/null 2>&1; then
+		pass "provenance.intoto.jsonl verifies"
+	else
+		fail "provenance.intoto.jsonl does not verify"
+	fi
+fi
 
 # SBOM.
 if [ -f sbom.spdx.json ]; then
