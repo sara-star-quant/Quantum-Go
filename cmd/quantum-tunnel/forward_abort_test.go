@@ -101,6 +101,26 @@ func TestForwardHalfCloseToUnixUpstream(t *testing.T) {
 	}
 }
 
+// A stream that finishes on both sides closes cleanly: an application that reads late still gets
+// every byte and then EOF.
+func TestForwardFinishedStreamDeliversItsTail(t *testing.T) {
+	const size = 4 << 20
+	up, _ := startUpstream(t, func(c net.Conn) {
+		_, _ = io.ReadAll(c)
+		_, _ = c.Write(make([]byte, size))
+	})
+	c := dial(t, sharedPSKPair(t, up, testLimits))
+	if err := c.CloseWrite(); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(time.Second) // let the response queue up behind a reader that has not started
+	_ = c.SetDeadline(time.Now().Add(20 * time.Second))
+	got, err := io.ReadAll(c)
+	if err != nil || len(got) != size {
+		t.Fatalf("read %d of %d bytes: %v", len(got), size, err)
+	}
+}
+
 // A connection the client cannot carry must not end cleanly either: the application would read it
 // as an empty answer.
 func TestForwardResetsWhenItCannotDialTheTunnel(t *testing.T) {

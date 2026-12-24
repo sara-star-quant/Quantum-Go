@@ -321,14 +321,22 @@ func TestForwardMaxConnections(t *testing.T) {
 	if !roundTrip(a) || !roundTrip(b) {
 		t.Fatal("the first two connections should work")
 	}
-	third := dial(t, addr)
-	if roundTrip(third) {
+	// The forwarder resets a connection it refuses, which can reach the client before Dial returns.
+	connects := func() bool {
+		c, err := net.DialTimeout("tcp", addr, 5*time.Second)
+		if err != nil {
+			return false
+		}
+		t.Cleanup(func() { _ = c.Close() })
+		return roundTrip(c.(*net.TCPConn))
+	}
+	if connects() {
 		t.Fatal("a third connection got through a limit of two")
 	}
 	_ = a.Close()
 	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
-		if roundTrip(dial(t, addr)) {
+		if connects() {
 			return
 		}
 		time.Sleep(100 * time.Millisecond)

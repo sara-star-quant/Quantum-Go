@@ -420,7 +420,7 @@ func startForwardClient(listen, connect string, cfg tunnel.TransportConfig, lim 
 func pipe(conn net.Conn, t *tunnel.Tunnel, idle time.Duration) (sent, recv int64) {
 	var once sync.Once
 	var halves atomic.Int32
-	// Until both EOF frames are through, any close has cut the stream short: an abort here, a
+	// Until the peer's EOF frame arrives, any close has cut the stream short: an abort here, a
 	// reload or lifetime cut elsewhere, or the kernel at exit. A reset tells the app so; a clean
 	// close would read as a complete message.
 	tcp, isTCP := conn.(*net.TCPConn)
@@ -468,9 +468,6 @@ func pipe(conn net.Conn, t *tunnel.Tunnel, idle time.Duration) (sent, recv int64
 	halfDone := func() {
 		if halves.Add(1) != 2 {
 			return
-		}
-		if isTCP {
-			_ = tcp.SetLinger(-1) // finished: close cleanly and let the tail drain
 		}
 		if waitForPeer {
 			return
@@ -545,6 +542,11 @@ func pipe(conn net.Conn, t *tunnel.Tunnel, idle time.Duration) (sent, recv int64
 					atomic.AddInt64(&recv, int64(len(data)-1))
 				}
 			case frameEOF:
+				// Everything toward this socket is here, so close it cleanly and let the tail
+				// drain. Set it before CloseWrite: macOS refuses once both directions are shut.
+				if isTCP {
+					_ = tcp.SetLinger(-1)
+				}
 				if cw, ok := conn.(interface{ CloseWrite() error }); ok { // TCP and Unix sockets
 					_ = cw.CloseWrite()
 				}
