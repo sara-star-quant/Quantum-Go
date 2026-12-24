@@ -170,30 +170,13 @@ func (d *dgramHandshake) advance(typ protocol.MessageType, body []byte) (out []h
 			bytes.Equal(body, d.hs.firstClientHello) {
 			return d.cached, false
 		}
-		if err := d.hs.ProcessClientHello(body); err != nil {
+		saved := *d.hs // a hello that fails leaves nothing in the transcript or the secrets
+		out, next, ok := d.answerHello(body)
+		if !ok {
+			*d.hs = saved
 			return nil, false
 		}
-		if d.hs.sendHRR {
-			hrr, err := d.hs.CreateHelloRetryRequest()
-			if err != nil {
-				return nil, false
-			}
-			// Stay expecting a ClientHello (the client's retried hello in our suite).
-			d.commit(typ, []hsMessage{{typ: protocol.MessageTypeHelloRetryRequest, body: hrr}}, protocol.MessageTypeClientHello)
-			return d.cached, false
-		}
-		hello, err := d.hs.CreateServerHello()
-		if err != nil {
-			return nil, false
-		}
-		finished, err := d.hs.CreateServerFinished()
-		if err != nil {
-			return nil, false
-		}
-		d.commit(typ, []hsMessage{
-			{typ: protocol.MessageTypeServerHello, body: hello},
-			{typ: protocol.MessageTypeServerFinished, body: finished},
-		}, protocol.MessageTypeClientFinished)
+		d.commit(typ, out, next)
 		return d.cached, false
 
 	case d.role == RoleResponder && typ == protocol.MessageTypeClientFinished:
@@ -209,6 +192,33 @@ func (d *dgramHandshake) advance(typ protocol.MessageType, body []byte) (out []h
 	default:
 		return nil, false
 	}
+}
+
+// answerHello builds the responder's reply to a ClientHello and names the message it expects next.
+func (d *dgramHandshake) answerHello(body []byte) (out []hsMessage, next protocol.MessageType, ok bool) {
+	if err := d.hs.ProcessClientHello(body); err != nil {
+		return nil, 0, false
+	}
+	if d.hs.sendHRR {
+		hrr, err := d.hs.CreateHelloRetryRequest()
+		if err != nil {
+			return nil, 0, false
+		}
+		// Stay expecting a ClientHello (the client's retried hello in our suite).
+		return []hsMessage{{typ: protocol.MessageTypeHelloRetryRequest, body: hrr}}, protocol.MessageTypeClientHello, true
+	}
+	hello, err := d.hs.CreateServerHello()
+	if err != nil {
+		return nil, 0, false
+	}
+	finished, err := d.hs.CreateServerFinished()
+	if err != nil {
+		return nil, 0, false
+	}
+	return []hsMessage{
+		{typ: protocol.MessageTypeServerHello, body: hello},
+		{typ: protocol.MessageTypeServerFinished, body: finished},
+	}, protocol.MessageTypeClientFinished, true
 }
 
 // commit records a successful transition: the inbound just processed (prev), the
