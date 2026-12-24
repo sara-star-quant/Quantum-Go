@@ -286,6 +286,14 @@ func (s *Session) AdvanceDatagramEpoch(newSecret []byte) (uint8, error) {
 	old.retireAfter = time.Now().Add(time.Duration(constants.DatagramPrevEpochRetainSeconds) * time.Second)
 	newEpoch := old.epoch + 1
 	s.dgramEpochs.prev = old
+	// Drop the old key when its window ends; the next rekey may be an hour away, or never.
+	time.AfterFunc(time.Until(old.retireAfter), func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.dgramEpochs != nil && s.dgramEpochs.prev == old {
+			s.dgramEpochs.prev = nil
+		}
+	})
 	s.dgramEpochs.cur = &datagramEpoch{epoch: newEpoch, sendCipher: send, recvCipher: recv, startSeq: s.sendSeq.Load(), startedAt: time.Now(), startRecv: s.PacketsRecv.Load()}
 
 	// Adopt the new secret as the master secret for any subsequent rekey ratchet.
