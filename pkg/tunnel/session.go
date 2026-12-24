@@ -831,7 +831,8 @@ func (s *Session) ExportKeyingMaterial(label string, context []byte, n int) ([]b
 	return crypto.ExportKeyingMaterial(s.exporterSecret, label, context, n)
 }
 
-// Close securely closes the session and zeroizes sensitive data.
+// Close closes the session, overwrites the secrets it holds as byte slices and releases the
+// ciphers and key pairs, which Go cannot erase.
 func (s *Session) Close() {
 	s.mu.Lock()
 	defer s.mu.Unlock()

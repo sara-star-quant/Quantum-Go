@@ -80,7 +80,7 @@ Quantum-Go implements a **Cascaded Hybrid KEM (CH-KEM)** providing:
 5. **Forward secrecy**:
    - Ephemeral keys per session
    - Automatic rekeying (1 hour, 64 GiB, or 2^28 packets)
-   - Old keys zeroized after use
+   - Old secrets overwritten or released after use (best effort, see memory safety below)
 
 ### Security properties
 
@@ -203,6 +203,7 @@ The client advertises the identity label so the server selects the matching key,
 5. **Memory safety**:
    - Go runtime does not guarantee memory zeroization
    - Garbage collector may copy secrets to new locations
+   - Cipher and private key objects cannot be overwritten; the library only releases them
    - Swapping to disk may leak key material
    - Mitigation: Use HSM/TPM for long-term keys
    - v0.0.9 added `runtime.KeepAlive` to prevent dead store elimination of `Zeroize`

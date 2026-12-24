@@ -272,7 +272,9 @@ even if the current master secret leaks.
 
 ### 5.3 Key Zeroization
 
-All sensitive key material is zeroized when:
+Zeroization is best effort. The library overwrites the secrets it holds as byte slices
+and releases cipher and private key objects, which Go cannot overwrite. The runtime may
+also hold copies. This happens when:
 - Session closes
 - Keys are rotated
 - Handshake completes (intermediate keys)

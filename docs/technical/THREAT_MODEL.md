@@ -253,7 +253,7 @@ Risk Score: 1-25
 
 | ID  | Vulnerability           | Severity | Status                       |
 | --- | ----------------------- | -------- | ---------------------------- |
-| V5  | Memory disclosure       | High     | Mitigated (zeroization)      |
+| V5  | Memory disclosure       | High     | Partial (zeroization)        |
 | V6  | Integer overflow        | Medium   | Mitigated (Go bounds)        |
 | V7  | Buffer overflow         | High     | Mitigated (Go memory safety) |
 | V8  | Improper error handling | Medium   | Addressed in design          |

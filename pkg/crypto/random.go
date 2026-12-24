@@ -69,13 +69,11 @@ func ConstantTimeCompare(a, b []byte) bool {
 	return subtle.ConstantTimeCompare(a, b) == 1
 }
 
-// Zeroize securely erases sensitive data from memory by overwriting with zeros.
-// This should be called on sensitive keys and secrets when they are no longer needed.
+// Zeroize overwrites b with zeros. Call it on keys and secrets that are no longer needed.
 //
-// Note: The Go runtime may have already copied the data. runtime.KeepAlive
-// prevents the compiler from optimizing away the zeroing as dead stores.
-// For maximum security, consider using memory protections at the OS level
-// in production deployments.
+// This is best effort. It clears this buffer only: the Go runtime and the libraries that
+// were given the data may hold copies, which stay until the memory is reused.
+// runtime.KeepAlive stops the compiler from dropping the writes as dead stores.
 func Zeroize(b []byte) {
 	for i := range b {
 		b[i] = 0
@@ -83,7 +81,7 @@ func Zeroize(b []byte) {
 	runtime.KeepAlive(b)
 }
 
-// ZeroizeMultiple securely erases multiple byte slices.
+// ZeroizeMultiple calls Zeroize on each slice.
 func ZeroizeMultiple(slices ...[]byte) {
 	for _, s := range slices {
 		Zeroize(s)

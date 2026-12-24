@@ -177,8 +177,8 @@ func ParseMLKEMPublicKey(data []byte) (*MLKEMPublicKey, error) {
 	return &MLKEMPublicKey{key: pk}, nil
 }
 
-// Zeroize securely erases the private key material.
-// This should be called when the key pair is no longer needed.
+// Zeroize drops the references to the key pair. It does not erase the private key.
+// Call it when the key pair is no longer needed.
 func (kp *MLKEMKeyPair) Zeroize() {
 	if kp.DecapsulationKey != nil {
 		// Note: neither backend exposes direct zeroization of its key, so we only clear

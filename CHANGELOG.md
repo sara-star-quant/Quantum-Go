@@ -24,6 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Forward mode passes a half-close on to a Unix socket, so a service there sees the end of the request.
 - The demo server's `--obs-addr` now defaults to `localhost:9090`. Set `:9090` to reach it from another host.
 
+### Docs
+
+- The security docs and API comments now say that zeroization is best effort: Go cannot overwrite cipher or private key objects.
+
 ### CI
 
 - The release workflow runs tests in a read-only job. The job that signs keeps no checkout credential and restores no build cache.
