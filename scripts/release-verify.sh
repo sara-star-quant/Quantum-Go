@@ -10,7 +10,7 @@
 # identity names this tag; the SBOM parses; the Go module proxy resolves the tag to the tagged commit; the archive for this
 # platform carries LICENSE, NOTICE and the third-party notices and its binary reports the tag
 # and the tagged commit. The cosign bundles are
-# checked when cosign is installed, otherwise every signed asset is checked against the provenance
+# checked when cosign is on the PATH; otherwise every signed asset is checked against the provenance
 # bundle when the release has one. scancode.json is not verified. Needs gh (logged in), curl,
 # python3 and tar. Exits non-zero on the
 # first class of failure it cannot excuse; it prints every check it ran.
@@ -120,7 +120,7 @@ for f in $archives checksums-sha256.txt sbom.spdx.json; do
 	esac
 done
 
-# The cosign bundle beside each signed asset, and the provenance bundle shipped with the release.
+# The cosign bundle beside each signed asset. The provenance bundle ships with the release too.
 # Without cosign the provenance bundle stands in for the cosign bundles.
 cosign=${COSIGN:-cosign}
 for f in $signed; do

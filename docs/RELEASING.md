@@ -26,7 +26,7 @@ A tag goes on a commit only when all of these hold:
    scripts/release-verify.sh vX.Y.Z
    ```
 
-   It downloads the assets into a fresh directory and checks them: the exact asset set, every asset against `checksums-sha256.txt`, a build attestation per archive, checksum file and SBOM that names `release.yml` at the tag, the signature bundles (when cosign is installed) and the provenance bundle, the SBOM, the Go proxy answer (the tag resolves to the tagged commit), the license files in the archive, and the binary's own report of the tag and commit. It exits non-zero on any failure. `go.dev` and `pkg.go.dev` can lag the proxy by a few minutes; a 404 there at first is a queue, not a failure.
+   It downloads the assets into a fresh directory and checks them: the exact asset set, every asset against `checksums-sha256.txt`, a build attestation per archive, checksum file and SBOM that names `release.yml` at the tag, the signature bundles (with cosign on the PATH), the provenance bundle, the SBOM, the Go proxy answer (the tag resolves to the tagged commit), the license files in the archive, and the binary's own report of the tag and commit. It exits non-zero on any failure. `go.dev` and `pkg.go.dev` can lag the proxy by a few minutes; a 404 there at first is a queue, not a failure.
 7. Report the version, tag, workflow result and the verifier output.
 
 ## Release notes standard
