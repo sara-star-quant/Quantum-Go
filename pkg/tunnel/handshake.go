@@ -245,6 +245,10 @@ func (h *Handshake) ProcessHelloRetryRequest(data []byte) error {
 		return err
 	}
 
+	if suite.ID() == h.session.kemSuite.ID() {
+		return qerrors.ErrInvalidMessage // a server never asks for the suite it was offered
+	}
+
 	// Adopt the suite and regenerate the ephemeral key share in it.
 	newKeyPair, err := suite.GenerateKeyPair()
 	if err != nil {
@@ -471,6 +475,9 @@ func (h *Handshake) ProcessClientHello(data []byte) error {
 		h.hrrSuite = mutual
 		h.sendHRR = true
 		return nil
+	}
+	if h.hrrDone && suite.ID() != h.hrrSuite {
+		return qerrors.ErrUnsupportedKEMSuite // the retried hello ignores the suite we asked for
 	}
 	h.session.kemSuite = suite
 
