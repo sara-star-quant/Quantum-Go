@@ -60,6 +60,22 @@ false\|*) pass "release is published with notes" ;;
 *) fail "release page unreadable or still a draft ($meta)" ;;
 esac
 
+# The release holds these assets and no others. A signature bundle goes with a signed asset.
+archives=
+for p in linux-amd64.tar.gz linux-arm64.tar.gz darwin-amd64.tar.gz darwin-arm64.tar.gz windows-amd64.zip; do
+	archives="$archives quantum-tunnel-$VER-$p"
+done
+for f in $archives; do
+	[ -f "$f" ] || fail "$f is missing"
+done
+for f in *; do
+	[ -f "$f" ] || continue
+	case " $archives checksums-sha256.txt sbom.spdx.json provenance.intoto.jsonl scancode.json " in
+	*" ${f%.sigstore.json} "*) ;;
+	*) fail "unexpected asset $f" ;;
+	esac
+done
+
 # Checksums: every listed file verifies, and every archive is listed.
 if [ -f checksums-sha256.txt ]; then
 	if out=$(sha_check checksums-sha256.txt); then pass "all listed assets match checksums-sha256.txt"; else fail "checksum mismatch: $(printf '%s' "$out" | grep -v ': OK$' | head -3 | tr '\n' ' ')"; fi

@@ -475,6 +475,9 @@ jobs:
       - name: Test the release-notes script
         run: python3 -I scripts/release-notes-test.py
 
+      - name: Test the release verifier and workflows
+        run: scripts/release-test.sh
+
       # The newest released section must render, and no relative link may survive into it: a relative
       # link on the release page resolves against the default branch, not the release.
       - name: Render the newest release notes

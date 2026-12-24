@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### CI
 
 - The release workflow runs tests in a read-only job. The job that signs keeps no checkout credential and restores no build cache.
+- The release verifier requires every expected asset and rejects any other.
 
 ## [0.0.44][] - 2026-12-24
 
