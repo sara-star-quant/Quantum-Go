@@ -374,6 +374,11 @@ func startForwardClient(listen, connect string, cfg tunnel.TransportConfig, lim 
 				time.Sleep(100 * time.Millisecond) // out of descriptors and the like: do not spin
 				continue
 			}
+			// Reset on any close until pipe has finished the stream: a failed dial or a full
+			// table must not read as an empty answer.
+			if tc, ok := conn.(*net.TCPConn); ok {
+				_ = tc.SetLinger(0)
+			}
 			select {
 			case sem <- struct{}{}:
 			default:

@@ -100,3 +100,32 @@ func TestForwardHalfCloseToUnixUpstream(t *testing.T) {
 		t.Fatalf("got %q, %v", got, err)
 	}
 }
+
+// A connection the client cannot carry must not end cleanly either: the application would read it
+// as an empty answer.
+func TestForwardResetsWhenItCannotDialTheTunnel(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone := ln.Addr().String()
+	_ = ln.Close() // nothing listens here now
+	cfg, err := buildForwardConfig(false, forwardAuth{insecure: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cli, err := startForwardClient("127.0.0.1:0", gone, cfg, testLimits, nopLog)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = cli.Close() })
+	c, err := net.DialTimeout("tcp", cli.Addr().String(), 5*time.Second)
+	if err != nil {
+		return // the reset beat the dial
+	}
+	defer func() { _ = c.Close() }()
+	_ = c.SetDeadline(time.Now().Add(10 * time.Second))
+	if _, err := io.ReadAll(c); err == nil {
+		t.Fatal("the application read a failed connection as an empty answer")
+	}
+}
