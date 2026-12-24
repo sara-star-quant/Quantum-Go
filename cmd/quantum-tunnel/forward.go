@@ -415,13 +415,15 @@ func startForwardClient(listen, connect string, cfg tunnel.TransportConfig, lim 
 func pipe(conn net.Conn, t *tunnel.Tunnel, idle time.Duration) (sent, recv int64) {
 	var once sync.Once
 	var halves atomic.Int32
+	// Until both EOF frames are through, any close has cut the stream short: an abort here, a
+	// reload or lifetime cut elsewhere, or the kernel at exit. A reset tells the app so; a clean
+	// close would read as a complete message.
+	tcp, isTCP := conn.(*net.TCPConn)
+	if isTCP {
+		_ = tcp.SetLinger(0)
+	}
 	abort := func() {
 		once.Do(func() {
-			// Both EOF frames seen is a finished stream. Any other end has cut it short, and
-			// a reset tells the app so; a clean close would read as a complete message.
-			if tc, ok := conn.(*net.TCPConn); ok && halves.Load() < 2 {
-				_ = tc.SetLinger(0)
-			}
 			_ = conn.Close()
 			_ = t.Close()
 		})
@@ -459,7 +461,13 @@ func pipe(conn net.Conn, t *tunnel.Tunnel, idle time.Duration) (sent, recv int64
 	// The client does the same for its own rekey: an upload can end before the server has read
 	// the request, and the answer would reset a closed connection and drop what is unread.
 	halfDone := func() {
-		if halves.Add(1) != 2 || waitForPeer {
+		if halves.Add(1) != 2 {
+			return
+		}
+		if isTCP {
+			_ = tcp.SetLinger(-1) // finished: close cleanly and let the tail drain
+		}
+		if waitForPeer {
 			return
 		}
 		if !t.Session().IsRekeyInProgress() {
