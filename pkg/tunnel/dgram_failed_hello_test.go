@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// A hello the responder cannot answer must leave nothing behind, so the genuine one that follows
+// A hello the responder cannot answer must leave nothing behind, so the next one from the client
 // still completes. A zeroed X25519 share parses and fails only when the responder encapsulates.
 func TestFailedClientHelloLeavesNoTrace(t *testing.T) {
 	initiator, responder := newFSMPair(t)

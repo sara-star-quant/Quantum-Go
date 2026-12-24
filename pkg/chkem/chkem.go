@@ -457,8 +457,8 @@ func ParseCiphertext(data []byte) (*Ciphertext, error) {
 	}, nil
 }
 
-// Zeroize releases the private key material. The Go key objects cannot be erased, so their
-// bytes stay in memory until it is reused.
+// Zeroize releases the private key material. Go gives no way to erase its key objects, so their
+// bytes stay in memory until Go reuses it.
 func (kp *KeyPair) Zeroize() {
 	if kp.suite != 0 {
 		if h, ok := kp.impl.(SuiteKeyHandle); ok {

@@ -66,7 +66,7 @@ func (c *DatagramConn) Send(p []byte) error {
 	s := c.ds.getSession()
 	seq := s.nextDatagramSeq()
 	// Build header || ciphertext || tag in the reusable buffer: the header is both
-	// the frame prefix and the AEAD AAD, and sealDatagramTo appends the sealed
+	// the frame prefix and the AEAD AAD, then sealDatagramTo appends the sealed
 	// payload after it in place, so the steady-state send path allocates nothing.
 	cur, prefix := s.datagramSendState()
 	header := protocol.AppendDatagramDataHeader(c.sendBuf[:0], protocol.DatagramHeader{

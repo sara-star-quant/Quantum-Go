@@ -138,7 +138,7 @@ func ParseX25519PublicKey(data []byte) (*ecdh.PublicKey, error) {
 }
 
 // Zeroize drops the references to the key pair. It does not erase the private key: Go does
-// not expose its bytes, so they stay in memory until it is reused.
+// not expose its bytes, so they stay in memory until Go reuses it.
 func (kp *X25519KeyPair) Zeroize() {
 	kp.PrivateKey = nil
 	kp.PublicKey = nil

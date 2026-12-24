@@ -14,7 +14,7 @@ type fromConn struct {
 
 func (c fromConn) RemoteAddr() net.Addr { return c.from }
 
-// One address over its own rate is refused without spending the global allowance, so it cannot
+// The limiter refuses an address over its own rate without spending the global allowance, so it cannot
 // lock other sources out.
 func TestHandshakeRatePerIP(t *testing.T) {
 	l := &Listener{}
@@ -53,8 +53,8 @@ func TestHandshakeRatePerIP(t *testing.T) {
 	}
 }
 
-// The table of addresses stays bounded. Once it is full of addresses still being limited, a new
-// one falls through to the global limit instead of being locked out.
+// The table of addresses stays bounded. Once addresses under limit fill it, only the global limit
+// applies to a new one, which keeps it from a lockout.
 func TestHandshakeRatePerIPTableIsBounded(t *testing.T) {
 	l := newSourceLimiter(0.001)
 	for i := range maxHandshakeSources + 10 {

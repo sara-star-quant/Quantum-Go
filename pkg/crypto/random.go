@@ -72,7 +72,7 @@ func ConstantTimeCompare(a, b []byte) bool {
 // Zeroize overwrites b with zeros. Call it on keys and secrets that are no longer needed.
 //
 // This is best effort. It clears this buffer only: the Go runtime and the libraries that
-// were given the data may hold copies, which stay until the memory is reused.
+// were given the data may hold copies, which stay until Go reuses the memory.
 // runtime.KeepAlive stops the compiler from dropping the writes as dead stores.
 func Zeroize(b []byte) {
 	for i := range b {

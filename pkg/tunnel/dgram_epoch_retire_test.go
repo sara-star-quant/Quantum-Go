@@ -8,7 +8,7 @@ import (
 	"github.com/sara-star-quant/quantum-go/internal/constants"
 )
 
-// The previous epoch's key must be dropped when its retain window ends, without waiting for the
+// The session drops the previous epoch's key when its retain window ends, without waiting for the
 // next rekey.
 func TestPreviousEpochIsDroppedAfterRetainWindow(t *testing.T) {
 	a, _ := datagramSessionPair(t)
