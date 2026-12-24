@@ -20,11 +20,25 @@ import (
 // AESNonceSize bytes (an array local to this call would escape to the heap through the
 // AEAD interface); pass nil to have one allocated. See DatagramSeal for the semantics.
 func (s *Session) DatagramSealTo(dst, aad []byte, seq uint64, plaintext, nonce []byte) ([]byte, error) {
+	cur, prefix := s.datagramSendState()
+	return s.sealDatagramTo(cur, prefix, dst, aad, seq, plaintext, nonce)
+}
+
+// datagramSendState snapshots the current send epoch and nonce prefix, zero once the session is
+// closed. A frame takes its header epoch and its cipher from one snapshot, so a concurrent rekey
+// cannot split them.
+func (s *Session) datagramSendState() (cur datagramEpoch, prefix []byte) {
 	s.mu.RLock()
-	cur := s.datagramCurLocked()
-	prefix := s.sendNoncePrefix
-	s.mu.RUnlock()
-	if cur == nil || cur.sendCipher == nil {
+	defer s.mu.RUnlock()
+	if c := s.datagramCurLocked(); c != nil {
+		cur = *c
+	}
+	return cur, s.sendNoncePrefix
+}
+
+// sealDatagramTo is DatagramSealTo under a snapshot the caller already holds.
+func (s *Session) sealDatagramTo(cur datagramEpoch, prefix, dst, aad []byte, seq uint64, plaintext, nonce []byte) ([]byte, error) {
+	if cur.sendCipher == nil {
 		return nil, qerrors.ErrInvalidState
 	}
 	if seq >= cur.startSeq && seq-cur.startSeq >= constants.MaxPacketsBeforeRekey {

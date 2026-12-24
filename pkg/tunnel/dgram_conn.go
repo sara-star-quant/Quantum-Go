@@ -66,14 +66,15 @@ func (c *DatagramConn) Send(p []byte) error {
 	s := c.ds.getSession()
 	seq := s.nextDatagramSeq()
 	// Build header || ciphertext || tag in the reusable buffer: the header is both
-	// the frame prefix and the AEAD AAD, and DatagramSealTo appends the sealed
+	// the frame prefix and the AEAD AAD, and sealDatagramTo appends the sealed
 	// payload after it in place, so the steady-state send path allocates nothing.
+	cur, prefix := s.datagramSendState()
 	header := protocol.AppendDatagramDataHeader(c.sendBuf[:0], protocol.DatagramHeader{
-		Epoch:     s.datagramSendEpoch(),
+		Epoch:     cur.epoch,
 		RecvIndex: c.ds.peerIndex,
 		Seq:       seq,
 	})
-	frame, err := s.DatagramSealTo(header, header, seq, p, c.nonce[:])
+	frame, err := s.sealDatagramTo(cur, prefix, header, header, seq, p, c.nonce[:])
 	if err != nil {
 		return err
 	}
@@ -131,12 +132,13 @@ func (c *DatagramConn) SendBatch(payloads [][]byte) error {
 	for _, p := range payloads {
 		seq := s.nextDatagramSeq()
 		lastSeq = seq
+		cur, prefix := s.datagramSendState()
 		header := protocol.AppendDatagramDataHeader(buf, protocol.DatagramHeader{
-			Epoch:     s.datagramSendEpoch(),
+			Epoch:     cur.epoch,
 			RecvIndex: c.ds.peerIndex,
 			Seq:       seq,
 		})
-		frame, err := s.DatagramSealTo(header, header[len(buf):], seq, p, c.nonce[:])
+		frame, err := s.sealDatagramTo(cur, prefix, header, header[len(buf):], seq, p, c.nonce[:])
 		if err != nil {
 			return err
 		}
@@ -230,14 +232,15 @@ func (c *DatagramConn) Close() error {
 	s := c.ds.getSession()
 	if s != nil {
 		seq := s.nextDatagramSeq()
+		cur, prefix := s.datagramSendState()
 		header := protocol.EncodeDatagramHeader(protocol.DatagramHeader{
 			Type:      protocol.DatagramFrameClose,
-			Epoch:     s.datagramSendEpoch(),
+			Epoch:     cur.epoch,
 			RecvIndex: c.ds.peerIndex,
 			Seq:       seq,
 		})
-		if tag, err := s.DatagramSeal(header, seq, nil); err == nil {
-			_, _ = c.ep.conn.WriteTo(append(header, tag...), c.ds.currentPeerAddr())
+		if frame, err := s.sealDatagramTo(cur, prefix, header, header, seq, nil, nil); err == nil {
+			_, _ = c.ep.conn.WriteTo(frame, c.ds.currentPeerAddr())
 		}
 		s.Close()
 	}

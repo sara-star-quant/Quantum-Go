@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A datagram frame sent during a rekey carries the epoch of the key that sealed it.
 - A datagram endpoint closes an inbound session that its full accept queue cannot hold and sends the peer a CLOSE. Before, the session stayed until the peer went quiet.
 
 ### CI
