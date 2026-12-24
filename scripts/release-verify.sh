@@ -10,8 +10,9 @@
 # identity names this tag; the SBOM parses; the Go module proxy resolves the tag to the tagged commit; the archive for this
 # platform carries LICENSE, NOTICE and the third-party notices and its binary reports the tag
 # and the tagged commit. The cosign bundles are
-# checked when cosign is installed, the provenance bundle when the release has one. Needs gh
-# (logged in), curl, python3 and tar. Exits non-zero on the
+# checked when cosign is installed, otherwise every signed asset is checked against the provenance
+# bundle when the release has one. scancode.json is not verified. Needs gh (logged in), curl,
+# python3 and tar. Exits non-zero on the
 # first class of failure it cannot excuse; it prints every check it ran.
 set -uo pipefail
 
@@ -70,13 +71,17 @@ done
 for f in $archives; do
 	[ -f "$f" ] || fail "$f is missing"
 done
+signed="$archives checksums-sha256.txt sbom.spdx.json"
+allowed="$signed provenance.intoto.jsonl scancode.json"
+for f in $signed; do allowed="$allowed $f.sigstore.json"; done
 for f in *; do
 	[ -f "$f" ] || continue
-	case " $archives checksums-sha256.txt sbom.spdx.json provenance.intoto.jsonl scancode.json " in
-	*" ${f%.sigstore.json} "*) ;;
+	case " $allowed " in
+	*" $f "*) ;;
 	*) fail "unexpected asset $f" ;;
 	esac
 done
+[ ! -f scancode.json ] || echo "NOTE  scancode.json is not signed or attested, not verified"
 
 # Checksums: every listed file verifies, and every archive is listed.
 if [ -f checksums-sha256.txt ]; then
@@ -89,17 +94,22 @@ else
 	fail "checksums-sha256.txt is missing"
 fi
 
-# Attestation per signed asset: the signing workflow must be release.yml at this tag. The
-# attested checksum file is what binds each asset to its name.
-for f in $archives checksums-sha256.txt sbom.spdx.json; do
-	[ -e "$f" ] || continue
-	id=$(gh attestation verify "$f" -R "$REPO" --format json 2>/dev/null | python3 -I -c '
+# The workflow identity of a verified attestation, empty when there is none.
+identity() {
+	gh attestation verify "$@" -R "$REPO" --format json 2>/dev/null | python3 -I -c '
 import sys, json
 try:
     d = json.load(sys.stdin)
     print(d[0]["verificationResult"]["signature"]["certificate"]["subjectAlternativeName"])
 except Exception:
-    pass')
+    pass'
+}
+
+# Attestation per signed asset: the signing workflow must be release.yml at this tag. The
+# attested checksum file is what binds each asset to its name.
+for f in $archives checksums-sha256.txt sbom.spdx.json; do
+	[ -e "$f" ] || continue
+	id=$(identity "$f")
 	case "$id" in
 	*"/.github/workflows/release.yml@refs/tags/$TAG") pass "$f attested by release.yml at $TAG" ;;
 	"") fail "$f has no verifiable attestation" ;;
@@ -108,13 +118,15 @@ except Exception:
 done
 
 # The cosign bundle beside each signed asset, and the provenance bundle shipped with the release.
-for f in $archives checksums-sha256.txt sbom.spdx.json; do
+# Without cosign the provenance bundle stands in for the cosign bundles.
+cosign=${COSIGN:-cosign}
+for f in $signed; do
 	[ -e "$f" ] || continue
 	if [ ! -f "$f.sigstore.json" ]; then
 		fail "$f.sigstore.json is missing"
-	elif ! command -v cosign >/dev/null 2>&1; then
+	elif ! command -v "$cosign" >/dev/null 2>&1; then
 		echo "SKIP  cosign not found, $f.sigstore.json not verified"
-	elif cosign verify-blob --bundle "$f.sigstore.json" \
+	elif "$cosign" verify-blob --bundle "$f.sigstore.json" \
 		--certificate-identity "https://github.com/$REPO/.github/workflows/release.yml@refs/tags/$TAG" \
 		--certificate-oidc-issuer https://token.actions.githubusercontent.com "$f" >/dev/null 2>&1; then
 		pass "$f signature bundle verifies"
@@ -123,12 +135,16 @@ for f in $archives checksums-sha256.txt sbom.spdx.json; do
 	fi
 done
 # The workflow publishes without it when the attest step leaves no bundle, so absence is not a failure.
-if [ -f provenance.intoto.jsonl ] && [ -f checksums-sha256.txt ]; then
-	if gh attestation verify checksums-sha256.txt -R "$REPO" --bundle provenance.intoto.jsonl >/dev/null 2>&1; then
-		pass "provenance.intoto.jsonl verifies"
-	else
-		fail "provenance.intoto.jsonl does not verify"
-	fi
+if [ -f provenance.intoto.jsonl ]; then
+	covered=checksums-sha256.txt
+	command -v "$cosign" >/dev/null 2>&1 || covered=$signed
+	for f in $covered; do
+		[ -e "$f" ] || continue
+		case "$(identity "$f" --bundle provenance.intoto.jsonl)" in
+		*"/.github/workflows/release.yml@refs/tags/$TAG") pass "provenance.intoto.jsonl covers $f" ;;
+		*) fail "provenance.intoto.jsonl does not verify $f" ;;
+		esac
+	done
 fi
 
 # SBOM.
