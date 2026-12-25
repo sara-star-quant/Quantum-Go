@@ -104,15 +104,15 @@ jobs:
         name: sbom
         path: ${{ runner.temp }}/sbom
 
-    # Ship the SBOM with the release: add it to the checksums and the provenance subjects.
-    - name: Add the SBOM to the release set
+    # Ship the SBOM and the license scan: add them to the checksums and the provenance subjects.
+    - name: Add the SBOM and license scan to the release set
       run: |
         set -euo pipefail
         for f in "$RUNNER_TEMP/sbom/sbom.spdx.json" "$RUNNER_TEMP/scan/scancode.json"; do
           [ -f "$f" ] && [ ! -L "$f" ] || { echo "::error::$f is not a regular file"; exit 1; }
           cp "$f" bin/release/
         done
-        (cd bin/release && shasum -a 256 sbom.spdx.json >> checksums-sha256.txt)
+        (cd bin/release && shasum -a 256 sbom.spdx.json scancode.json >> checksums-sha256.txt)
 
     - name: Attest build provenance
       id: attest
@@ -123,6 +123,7 @@ jobs:
           bin/release/*.zip
           bin/release/checksums-sha256.txt
           bin/release/sbom.spdx.json
+          bin/release/scancode.json
 
     # Scorecard's Signed-Releases check looks for a provenance file among the release assets,
     # not for the GitHub attestation. The attest step writes a Sigstore bundle holding the
@@ -145,7 +146,7 @@ jobs:
     - name: Sign release artifacts
       run: |
         set -euo pipefail
-        for f in bin/release/*.tar.gz bin/release/*.zip bin/release/checksums-sha256.txt bin/release/sbom.spdx.json; do
+        for f in bin/release/*.tar.gz bin/release/*.zip bin/release/checksums-sha256.txt bin/release/sbom.spdx.json bin/release/scancode.json; do
           cosign sign-blob --yes --bundle "$f.sigstore.json" "$f"
         done
 

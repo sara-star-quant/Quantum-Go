@@ -57,15 +57,15 @@ done
 cd "$W/good"
 echo zip >quantum-tunnel-1.0.0-windows-amd64.zip
 echo '{"spdxVersion":"SPDX-2.3","packages":[{}]}' >sbom.spdx.json
-sum ./*.tar.gz ./*.zip sbom.spdx.json | sed 's| \./| |' >checksums-sha256.txt
+echo '{}' >scancode.json
+sum ./*.tar.gz ./*.zip sbom.spdx.json scancode.json | sed 's| \./| |' >checksums-sha256.txt
 sum ./* >"$GENUINE"
 for f in *; do echo genuine >"$f.sigstore.json"; done
 echo genuine >provenance.intoto.jsonl
-echo '{}' >scancode.json
 
 # unlist NAME drops NAME from the checksums; relist recomputes them for the present files.
 unlist() { grep -v " $1\$" checksums-sha256.txt >c && mv c checksums-sha256.txt; }
-relist() { sum ./*.tar.gz ./*.zip sbom.spdx.json | sed 's| \./| |' >checksums-sha256.txt; }
+relist() { sum ./*.tar.gz ./*.zip sbom.spdx.json scancode.json | sed 's| \./| |' >checksums-sha256.txt; }
 
 # check NAME ok|reject CHANGE: apply CHANGE to a copy of the good release and verify it.
 check() {
@@ -85,6 +85,8 @@ check "extra asset" reject 'echo x >install.sh'
 check "unlisted SBOM replaced" reject 'unlist sbom.spdx.json; echo "{\"spdxVersion\":\"SPDX-2.3\",\"packages\":[1,2]}" >sbom.spdx.json'
 check "SBOM replaced and relisted" reject 'echo "{\"spdxVersion\":\"SPDX-2.3\",\"packages\":[1,2]}" >sbom.spdx.json; relist'
 check "archives swapped and relisted" reject 'cd . && mv quantum-tunnel-1.0.0-linux-amd64.tar.gz t; mv quantum-tunnel-1.0.0-linux-arm64.tar.gz quantum-tunnel-1.0.0-linux-amd64.tar.gz; mv t quantum-tunnel-1.0.0-linux-arm64.tar.gz; relist'
+check "license scan replaced and relisted" reject 'echo "[]" >scancode.json; relist'
+check "license scan unsigned" reject 'rm scancode.json.sigstore.json'
 check "signature bundle removed" reject 'rm sbom.spdx.json.sigstore.json'
 check "signature bundle replaced" reject 'echo bad >checksums-sha256.txt.sigstore.json'
 check "provenance bundle replaced" reject 'echo bad >provenance.intoto.jsonl'
@@ -96,6 +98,7 @@ check "provenance bundle lacks the SBOM, no cosign" reject 'echo genuine partial
 unset COSIGN
 # old TAG: the release as that version published it, under its own version number.
 old() {
+	rm -f scancode.json.sigstore.json # signed from v0.0.45
 	for f in quantum-tunnel-1.0.0-*; do mv "$f" "${f/1.0.0/${1#v}}"; done
 	sum ./*.tar.gz ./*.zip $(ls sbom.spdx.json 2>/dev/null) | sed 's| \./| |' >checksums-sha256.txt
 	sum checksums-sha256.txt >>"$GENUINE"

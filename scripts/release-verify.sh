@@ -11,7 +11,7 @@
 # platform carries LICENSE, NOTICE and the third-party notices and its binary reports the tag
 # and the tagged commit. The cosign bundles are
 # checked when cosign is on the PATH; otherwise every signed asset is checked against the provenance
-# bundle when the release has one. scancode.json is not verified. Needs gh (logged in), curl,
+# bundle when the release has one. scancode.json is signed from v0.0.45 and not verified before that. Needs gh (logged in), curl,
 # python3 and tar. Exits non-zero on the
 # first class of failure it cannot excuse; it prints every check it ran.
 set -uo pipefail
@@ -75,6 +75,7 @@ done
 since() { [ "$(printf '%s\n' "$1" "$VER" | sort -V | head -1)" = "$1" ]; }
 signed="$archives checksums-sha256.txt"
 if since 0.0.28 || [ -e sbom.spdx.json ]; then signed="$signed sbom.spdx.json"; fi
+if since 0.0.45; then signed="$signed scancode.json"; fi
 allowed="$signed provenance.intoto.jsonl scancode.json"
 for f in $signed; do allowed="$allowed $f.sigstore.json"; done
 for f in *; do
@@ -84,13 +85,13 @@ for f in *; do
 	*) fail "unexpected asset $f" ;;
 	esac
 done
-[ ! -f scancode.json ] || echo "NOTE  scancode.json is not signed or attested, not verified"
+since 0.0.45 || [ ! -f scancode.json ] || echo "NOTE  scancode.json is not signed or attested, not verified"
 
 # Checksums: every listed file verifies, and every archive is listed.
 if [ -f checksums-sha256.txt ]; then
 	if out=$(sha_check checksums-sha256.txt); then pass "all listed assets match checksums-sha256.txt"; else fail "checksum mismatch: $(printf '%s' "$out" | grep -v ': OK$' | head -3 | tr '\n' ' ')"; fi
-	for f in $archives sbom.spdx.json; do
-		[ -e "$f" ] || continue
+	for f in $signed; do
+		[ "$f" != checksums-sha256.txt ] && [ -e "$f" ] || continue
 		if grep -q " $f\$" checksums-sha256.txt; then pass "$f is listed"; else fail "$f is not in checksums-sha256.txt"; fi
 	done
 else
@@ -110,7 +111,7 @@ except Exception:
 
 # Attestation per signed asset: the signing workflow must be release.yml at this tag. The
 # attested checksum file is what binds each asset to its name.
-for f in $archives checksums-sha256.txt sbom.spdx.json; do
+for f in $signed; do
 	[ -e "$f" ] || continue
 	id=$(identity "$f")
 	case "$id" in
