@@ -253,8 +253,8 @@ func (ds *datagramSession) beginRekey() bool { return ds.rekeyActive.CompareAndS
 func (ds *datagramSession) endRekey() { ds.rekeyActive.Store(false) }
 
 // earlyDatagramCap bounds the pre-establishment data datagrams held per handshake. The
-// worst-case pre-auth cost is the half-open cap times this many datagrams of at most
-// DatagramMTU bytes.
+// worst-case pre-auth cost is the half-open cap times one more than this (a CLOSE has a slot
+// of its own) datagrams of at most DatagramMTU bytes.
 const earlyDatagramCap = 4
 
 // earlyDatagram is a data datagram received before its session was keyed.
@@ -263,16 +263,16 @@ type earlyDatagram struct {
 	src  net.Addr
 }
 
-// stashEarly buffers data for replay once the session is keyed. It reports false when
+// stashEarly buffers data for replay once the session is keyed, holding at most limit datagrams. It reports false when
 // the buffer was already flushed (the session is keyed; the caller processes the
 // datagram normally) and true when the datagram was consumed, stored or dropped.
-func (ds *datagramSession) stashEarly(data []byte, src net.Addr) bool {
+func (ds *datagramSession) stashEarly(data []byte, src net.Addr, limit int) bool {
 	ds.earlyMu.Lock()
 	defer ds.earlyMu.Unlock()
 	if ds.earlyDone {
 		return false
 	}
-	if len(ds.early) < earlyDatagramCap && len(data) <= constants.DatagramMTU {
+	if len(ds.early) < limit && len(data) <= constants.DatagramMTU {
 		ds.early = append(ds.early, earlyDatagram{data: append([]byte(nil), data...), src: src})
 	}
 	return true
@@ -1177,7 +1177,7 @@ func (e *DatagramEndpoint) routeDatagram(src net.Addr, data []byte) error {
 		if sess == nil {
 			// Not yet keyed: hold a few datagrams for replay at establishment. If the
 			// buffer was already flushed the session is keyed now, so fall through.
-			if ds.stashEarly(data, src) {
+			if ds.stashEarly(data, src, earlyDatagramCap) {
 				return nil
 			}
 			if sess = ds.getSession(); sess == nil {
@@ -1233,8 +1233,9 @@ func (e *DatagramEndpoint) routeDatagram(src net.Addr, data []byte) error {
 		if ds == nil {
 			return nil
 		}
-		// A server may close before the client publishes its session: hold the CLOSE like early data.
-		if ds.getSession() == nil && (ds.stashEarly(data, src) || ds.getSession() == nil) {
+		// A server may close before the client publishes its session: hold the CLOSE like early
+		// data, with one slot of its own so that early data cannot crowd it out.
+		if ds.getSession() == nil && (ds.stashEarly(data, src, earlyDatagramCap+1) || ds.getSession() == nil) {
 			return nil
 		}
 		// A CLOSE is authenticated like a data frame (AEAD tag over the header):

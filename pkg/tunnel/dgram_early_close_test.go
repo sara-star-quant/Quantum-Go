@@ -9,6 +9,13 @@ import (
 
 // A server may close as soon as it has ClientFinished, before the client has published its session.
 func TestCloseThatArrivesBeforeTheSessionIsPublishedTakesEffect(t *testing.T) {
+	t.Run("alone", func(t *testing.T) { earlyClose(t, 0) })
+	t.Run("behind a full buffer", func(t *testing.T) { earlyClose(t, earlyDatagramCap) })
+}
+
+// earlyClose delivers a CLOSE to an unpublished session after filling ahead slots of its buffer.
+func earlyClose(t *testing.T, ahead int) {
+	t.Helper()
 	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -24,6 +31,9 @@ func TestCloseThatArrivesBeforeTheSessionIsPublishedTakesEffect(t *testing.T) {
 	idx, err := ep.registry.add(ds)
 	if err != nil {
 		t.Fatal(err)
+	}
+	for range ahead {
+		ds.stashEarly([]byte{0}, pc.LocalAddr(), earlyDatagramCap)
 	}
 	header := protocol.EncodeDatagramHeader(protocol.DatagramHeader{
 		Type: protocol.DatagramFrameClose, Epoch: peer.datagramSendEpoch(), RecvIndex: idx, Seq: 1,
