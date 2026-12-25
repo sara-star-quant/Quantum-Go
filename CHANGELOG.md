@@ -7,13 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased][]
 
+## [0.0.45][] - 2026-12-25
+
+**Theme:** Reliability release for datagram tunnels and forward mode, with a signed license scan. Check the upgrade notes if a program reads forwarded TCP streams, scrapes the demo server's metrics or calls `Session.Rekey`. Wire protocol stays 6.2.
+
 ### Upgrade notes
 
+- A forwarded TCP connection that is cut or refused now ends in a reset, not a normal close. An application that treated the close as the end of the data now gets an error.
+- The demo server's `--obs-addr` now defaults to `localhost:9090`. Set `:9090` to reach it from another host.
 - `Session.Rekey` is gone. A call on a live tunnel changed the keys of one end only and broke it. Tunnels rekey on their own.
-
-### Added
-
-- `RateLimit.HandshakeRateLimitPerIP` limits how many handshakes per second one address may start on a stream listener. It is off by default.
 
 ### Fixed
 
@@ -27,18 +29,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A forwarded TCP connection cut by a reload, a lifetime limit or a shutdown now ends in a reset, so the application does not read a partial stream as complete.
 - The forward client resets a connection it cannot carry (a failed tunnel dial or a full connection table), so the application does not read it as an empty answer.
 - A datagram client no longer loses a CLOSE that arrives behind a full buffer of early data.
-- The release signs and attests `scancode.json`, and the release verifier checks it.
 - An altered sender index on a datagram Finished message no longer leaves a connection that carries data one way only.
 - A datagram `Close` sends its CLOSE three times, so one lost packet no longer leaves the peer holding the session.
 - Forward mode passes a half-close on to a Unix socket, so a service there sees the end of the request.
-- The demo server's `--obs-addr` now defaults to `localhost:9090`. Set `:9090` to reach it from another host.
+
+### Added
+
+- `RateLimit.HandshakeRateLimitPerIP` limits how many handshakes per second one address may start on a stream listener. It is off by default.
 
 ### Docs
 
 - The security docs and API comments now say that zeroization is best effort: Go cannot overwrite cipher or private key objects.
+- `docs/PROTOCOL.md` says how the datagram transport checks the sender index and when a session ends.
+- `docs/usage/FORWARD.md` says that a cut Unix socket can read as a normal end.
+- `docs/STABILITY.md` asks a breaking change to lead the changelog entry with an upgrade note.
 
 ### CI
 
+- The release signs and attests `scancode.json`, and the release verifier checks it.
 - The release workflow runs tests in a read-only job. The job that signs keeps no checkout credential and restores no build cache.
 - The release workflow generates the SBOM in a read-only job.
 - The release verifier requires the exact asset set, then checks attestations, signature bundles and provenance against the tag. It still accepts older releases that published neither signatures nor an SBOM.
@@ -959,7 +967,8 @@ Benchmark results (Apple Silicon M1 Pro, Go 1.26):
 - Basic tunnel API
 - Unit tests for crypto primitives
 
-[Unreleased]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.44...HEAD
+[Unreleased]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.45...HEAD
+[0.0.45]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.44...v0.0.45
 [0.0.44]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.43...v0.0.44
 [0.0.43]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.42...v0.0.43
 [0.0.42]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.41...v0.0.42

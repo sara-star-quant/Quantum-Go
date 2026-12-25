@@ -5,13 +5,13 @@
 
 ---
 
-## Current Status: v0.0.44
+## Current Status: v0.0.45
 
 Pre-1.0 and unaudited. The goal now is a smaller, better evidenced core, not more features: reduce what a reviewer has to trust, then widen adoption. Every item below has a GitHub issue or is a documented decision; items without an issue yet are marked "to file".
 
 ### Scope discipline
 
-- **Reviewable core.** The protocol and crypto path (`pkg/chkem`, `pkg/crypto`, `pkg/protocol`, `pkg/tunnel`, `internal`) is about 9,800 lines of Go outside tests, blanks and comments (`scripts/loc.sh`). CI now fails if it passes 10,000. Peer identity, stricter parsing and the key exporter have shipped. Device keys need 400 to 600 lines against about 180 lines of headroom. Lines of code rank last: correctness and clarity first, a small attack surface second, auditability third, performance fourth. A cleaner 9,800 lines beats a cleverer 8,000.
+- **Reviewable core.** The protocol and crypto path (`pkg/chkem`, `pkg/crypto`, `pkg/protocol`, `pkg/tunnel`, `internal`) is about 9,900 lines of Go outside tests, blanks and comments (`scripts/loc.sh`). CI now fails if it passes 10,000. Peer identity, stricter parsing and the key exporter have shipped. Device keys need 400 to 600 lines against about 110 lines of headroom. Lines of code rank last: correctness and clarity first, a small attack surface second, auditability third, performance fourth. A cleaner 9,900 lines beats a cleverer 8,000.
 - **Optional layers stay outside that count and out of the core:** `pkg/metrics`, `cmd/`, the forward mode and the benchmarks.
 - **No new transports, KEMs, AEADs or authentication systems** until the existing ones have stable failure semantics, tests and a review. Features that would add protocol surface wait for pilot evidence.
 - **Not planned:** UDP forwarding and QUIC (TLS 1.3 stacks already carry hybrid post-quantum key exchange), X.509 and enterprise PKI integration, a central policy or key-management service, a managed control plane, signed policy distribution, bridges to IPsec or WireGuard, and session resumption (removed in v0.0.26). These need a customer to ask for them, a separate product boundary and their own security review; none belongs in the core.
