@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased][]
 
+### Upgrade notes
+
+- `Session.Rekey` is gone. A call on a live tunnel changed the keys of one end only and broke it. Tunnels rekey on their own.
+
 ### Added
 
 - `RateLimit.HandshakeRateLimitPerIP` limits how many handshakes per second one address may start on a stream listener. It is off by default.
@@ -22,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A datagram client records a server reply address before cookie pressure starts, so later pressure does not challenge it.
 - A forwarded TCP connection cut by a reload, a lifetime limit or a shutdown now ends in a reset, so the application does not read a partial stream as complete.
 - The forward client resets a connection it cannot carry (a failed tunnel dial or a full connection table), so the application does not read it as an empty answer.
+- A datagram client no longer loses a CLOSE that arrives behind a full buffer of early data.
+- The release signs and attests `scancode.json`, and the release verifier checks it.
 - Forward mode passes a half-close on to a Unix socket, so a service there sees the end of the request.
 - The demo server's `--obs-addr` now defaults to `localhost:9090`. Set `:9090` to reach it from another host.
 

@@ -6,7 +6,7 @@ Pre-1.0 and unaudited. This page says which parts of Quantum-Go change only with
 
 | Package | Status | Notes |
 |---|---|---|
-| `pkg/tunnel`: `DialWithConfig`, `DialInsecure`, `Listen`, `Listener`, `Tunnel` (`Send`, `Receive`, `ReceiveInto`, `Close`, `Peer`, `RemoteAddr`), `TransportConfig`, `Pool`, `DatagramEndpoint`, `DatagramConn` and their options, the error values | Settled | A change needs a changelog entry. While the version is 0.x, a breaking change also needs a minor-version bump. |
+| `pkg/tunnel`: `DialWithConfig`, `DialInsecure`, `Listen`, `Listener`, `Tunnel` (`Send`, `Receive`, `ReceiveInto`, `Close`, `Peer`, `RemoteAddr`), `TransportConfig`, `Pool`, `DatagramEndpoint`, `DatagramConn` and their options, the error values | Settled | A change needs a changelog entry. While the version is 0.x, a breaking change also leads the changelog entry with an upgrade note. |
 | `pkg/tunnel`: observers (`Observer`, `RateLimitObserver`, `HandshakeLoadObserver`), `PeerInfo`, the rate-limit types | Evolving | Added recently and may gain fields or methods. |
 | `pkg/chkem`: the suite registry (`RegisterSuite`, `Suite`), key pairs and pins | Evolving | Needed for custom suites; the interface may grow. |
 | `pkg/tunnel`: `Handshake`, `InitiatorHandshake`, `ResponderHandshake`, `Session` internals, `Reassembler`, the replay windows, the limiters | Internal | Exported because Go packages need it, not because they are an API. They change without notice and are candidates to move under `internal/`. |
