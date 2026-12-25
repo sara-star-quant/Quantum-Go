@@ -106,7 +106,7 @@ A key file is refused when its group can write it or when others can touch it. U
 ## Behavior and limits
 
 - **One tunnel per TCP connection.** Each connection costs one handshake and one round trip. That suits long-lived connections (HTTP/2 and gRPC, pooled database connections, bulk transfers). Short-lived HTTP/1.1 connections pay it every time, so keep connections alive.
-- **A cut stream looks like an error, not a finished one.** A tunnel that ends before the far side sent its EOF frame resets the app's TCP connection, so an app that reads until EOF does not take a truncated message for a whole one.
+- **A cut stream looks like an error, not a finished one.** A tunnel that ends before the far side sent its EOF frame resets the app's TCP connection, so an app that reads until EOF does not take a truncated message for a whole one. A Unix socket has no reset, so there a cut can read as a normal end. Send a length or an end marker in your own protocol if that matters.
 - **The server keeps a finished download open until the client closes.** The client may still send a rekey or a ping while it takes the tail. A close from the server first would reset it. The connection counts toward `--max-conns` and the per-address limit until then. `--idle-timeout` ends it if the client never closes.
 - **A receiver that stops reading for more than 30 seconds can cut a transfer.** The write timeout ends a transfer that still has data waiting to be sent after that long. The receiving application gets a reset.
 - **Half-close works.** A client that finishes sending and then waits for the reply gets it. The EOF travels inside the tunnel as a one-byte frame, with no change to the wire protocol.
