@@ -108,7 +108,9 @@ needs no wire change.
   per-source concurrent-buffer cap, per-message size cap, and a timeout.
 
 - **No FIN over UDP.** Sessions are reaped by idle timeout; CLOSE is a
-  best-effort datagram, never relied upon. `Send` emits one datagram per call and
+  best-effort datagram, sent three times and never relied upon. Sending counts
+  as activity, so a session that keeps sending to a vanished peer stays open
+  until the application closes it. `Send` emits one datagram per call and
   rejects payloads larger than `DatagramMaxDataPayload` (no PMTU discovery).
 
 ## DoS posture

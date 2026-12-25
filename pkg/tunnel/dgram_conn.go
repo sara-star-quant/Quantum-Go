@@ -226,7 +226,11 @@ func (c *DatagramConn) Recv() ([]byte, error) {
 	}
 }
 
-// Close sends one best-effort authenticated CLOSE and tears the session down
+// closeCopies is how often Close sends its CLOSE. The peer acts on the first copy to arrive,
+// and a peer that misses every one holds the session until it goes idle.
+const closeCopies = 3
+
+// Close sends a best-effort authenticated CLOSE and tears the session down
 // locally. It is idempotent.
 func (c *DatagramConn) Close() error {
 	s := c.ds.getSession()
@@ -240,7 +244,9 @@ func (c *DatagramConn) Close() error {
 			Seq:       seq,
 		})
 		if frame, err := s.sealDatagramTo(cur, prefix, header, header, seq, nil, nil); err == nil {
-			_, _ = c.ep.conn.WriteTo(frame, c.ds.currentPeerAddr())
+			for range closeCopies {
+				_, _ = c.ep.conn.WriteTo(frame, c.ds.currentPeerAddr())
+			}
 		}
 		s.Close()
 	}

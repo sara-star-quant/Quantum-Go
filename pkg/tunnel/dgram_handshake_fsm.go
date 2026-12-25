@@ -117,6 +117,11 @@ func (d *dgramHandshake) onMessage(typ protocol.MessageType, body []byte) (out [
 	}
 }
 
+// repeats reports whether the message is byte for byte the one processed last.
+func (d *dgramHandshake) repeats(typ protocol.MessageType, body []byte) bool {
+	return typ == d.prev && bytes.Equal(body, d.prevBody)
+}
+
 // advance runs the builder pair for the expected inbound type. It commits the new
 // outbound, prev, and expecting only when every builder call succeeds; on any
 // builder error it leaves all FSM state untouched and drops, so a later genuine

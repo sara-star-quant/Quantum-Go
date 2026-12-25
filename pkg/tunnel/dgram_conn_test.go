@@ -17,7 +17,14 @@ import (
 // assertions in the caller decide whether to use a clean or faulty pipe.
 func dgramPair(t *testing.T, seed uint64, drop, dup, reorder float64) (client, server *DatagramConn, epA, epB *DatagramEndpoint) {
 	t.Helper()
+	return dgramPairOn(t, func(_, _ *memPacketConn) {}, seed, drop, dup, reorder)
+}
+
+// dgramPairOn is dgramPair with a chance to arm the pipe before the handshake starts.
+func dgramPairOn(t *testing.T, arm func(a, b *memPacketConn), seed uint64, drop, dup, reorder float64) (client, server *DatagramConn, epA, epB *DatagramEndpoint) {
+	t.Helper()
 	connA, connB := memPipe(seed, drop, dup, reorder)
+	arm(connA, connB)
 	epA = mustEndpoint(t, connA)
 	epB = mustEndpoint(t, connB)
 	for _, ep := range []*DatagramEndpoint{epA, epB} {

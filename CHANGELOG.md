@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The forward client resets a connection it cannot carry (a failed tunnel dial or a full connection table), so the application does not read it as an empty answer.
 - A datagram client no longer loses a CLOSE that arrives behind a full buffer of early data.
 - The release signs and attests `scancode.json`, and the release verifier checks it.
+- An altered sender index on a datagram Finished message no longer leaves a connection that carries data one way only.
+- A datagram `Close` sends its CLOSE three times, so one lost packet no longer leaves the peer holding the session.
 - Forward mode passes a half-close on to a Unix socket, so a service there sees the end of the request.
 - The demo server's `--obs-addr` now defaults to `localhost:9090`. Set `:9090` to reach it from another host.
 

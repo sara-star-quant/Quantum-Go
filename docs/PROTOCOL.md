@@ -415,6 +415,13 @@ medium, adding fragmentation, reassembly, and return-routability anti-DoS. Full 
 - Records use the same `nonce_prefix || seq` AEAD nonce (the datagram prefix label, Section 5.4) with the
   epoch bound into the AAD (Section 8). Optional per-frame padding to the MTU resists traffic-analysis
   fingerprinting, and an authenticated source-address change (roaming) is accepted without a new handshake.
+- `senderIndex` sits outside the handshake's authentication. An endpoint drops a Finished message whose
+  `senderIndex` differs from that of every accepted ClientHello or ServerHello from the peer, so one altered Finished header
+  cannot redirect one direction of the session. A ServerFinished that arrives before the ServerHello is held and
+  used only if the two name the same index. An attacker who alters every copy on the path still can.
+- CLOSE is not acknowledged, so closing a connection sends it three times. A session also ends on the peer's CLOSE, at
+  the forgery limit, when the endpoint closes or after 120 s with no datagram sent or received. A sender whose peer
+  has gone is therefore not reaped while it keeps sending: close it from the application.
 
 ## 10. Key-schedule labels (domain separation)
 

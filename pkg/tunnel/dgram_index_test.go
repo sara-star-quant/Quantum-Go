@@ -1,0 +1,177 @@
+package tunnel
+
+import (
+	"bytes"
+	"testing"
+	"time"
+
+	"github.com/sara-star-quant/quantum-go/pkg/protocol"
+)
+
+// alterFirst delivers, ahead of each frame of the first flight of msg, a copy that names another
+// sender index. The index is outside the handshake's authentication, so the copy is otherwise valid.
+func alterFirst(from *memPacketConn, msg protocol.MessageType) {
+	seen := map[uint16]bool{}
+	from.fault.setTap(func(data []byte) {
+		h, _, err := protocol.ParseDatagramHandshake(data)
+		if err != nil || h.MsgType != msg || seen[h.FragOffset] {
+			return
+		}
+		seen[h.FragOffset] = true
+		altered := bytes.Clone(data)
+		altered[protocol.DatagramHeaderSize] ^= 0x80
+		from.peer.enqueue(memPacket{data: altered, src: from.addr})
+	})
+}
+
+func TestAlteredSenderIndexLeavesBothDirectionsWorking(t *testing.T) {
+	for _, tc := range []struct {
+		msg        protocol.MessageType
+		fromServer bool
+	}{
+		{protocol.MessageTypeClientHello, false},
+		{protocol.MessageTypeServerHello, true},
+		{protocol.MessageTypeServerFinished, true},
+		{protocol.MessageTypeClientFinished, false},
+	} {
+		t.Run(tc.msg.String(), func(t *testing.T) {
+			client, server, epA, epB := dgramPairOn(t, func(a, b *memPacketConn) {
+				if tc.fromServer {
+					alterFirst(b, tc.msg)
+				} else {
+					alterFirst(a, tc.msg)
+				}
+			}, 1, 0, 0, 0)
+			defer func() { _ = epA.Close() }()
+			defer func() { _ = epB.Close() }()
+			deliver(t, client, server, "up")
+			deliver(t, server, client, "down")
+		})
+	}
+}
+
+// junkHellos puts four unparseable hellos of type msg, each naming its own sender index, ahead of
+// the first real one.
+func junkHellos(t *testing.T, from *memPacketConn, msg protocol.MessageType) {
+	sent := false
+	from.fault.setTap(func(data []byte) {
+		h, _, err := protocol.ParseDatagramHandshake(data)
+		if err != nil || h.MsgType != msg || sent {
+			return
+		}
+		sent = true
+		junk := []byte("not a hello")
+		h.FragOffset, h.FragLength, h.TotalLength = 0, uint16(len(junk)), uint16(len(junk))
+		for i := range 4 {
+			h.SenderIndex = 0x7000 + uint32(i)
+			frame, err := protocol.EncodeDatagramHandshake(h, junk)
+			if err != nil {
+				t.Error(err)
+				return
+			}
+			from.peer.enqueue(memPacket{data: frame, src: from.addr})
+		}
+	})
+}
+
+func TestJunkHellosDoNotCrowdOutTheRealOne(t *testing.T) {
+	for name, msg := range map[string]protocol.MessageType{
+		"from the client": protocol.MessageTypeClientHello,
+		"from the server": protocol.MessageTypeServerHello,
+	} {
+		t.Run(name, func(t *testing.T) {
+			client, server, epA, epB := dgramPairOn(t, func(a, b *memPacketConn) {
+				from := b
+				if msg == protocol.MessageTypeClientHello {
+					from = a
+				}
+				junkHellos(t, from, msg)
+			}, 1, 0, 0, 0)
+			defer func() { _ = epA.Close() }()
+			defer func() { _ = epB.Close() }()
+			deliver(t, client, server, "up")
+			deliver(t, server, client, "down")
+		})
+	}
+}
+
+// handFed returns an initiator's handshake loop that has sent its ClientHello, and the server's
+// answering flight, so a test can deliver the flight in any order and with any sender index.
+func handFed(t *testing.T) (l *handshakeLoop, hello, finished []byte) {
+	t.Helper()
+	conn, _ := memPipe(1, 0, 0, 0)
+	ep := mustEndpoint(t, conn)
+	t.Cleanup(func() { _ = ep.Close() })
+	client, err := NewSession(RoleInitiator)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server, err := NewSession(RoleResponder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l = &handshakeLoop{ep: ep, ds: &datagramSession{}, src: conn.peer.addr, driver: newDgramDriver(client, nil)}
+	first, err := l.driver.start()
+	if err != nil {
+		t.Fatal(err)
+	}
+	flight := newDgramDriver(server, nil).onInbound(first[0].typ, first[0].body)
+	if len(flight) != 2 {
+		t.Fatalf("server answered with %d messages, want 2", len(flight))
+	}
+	return l, flight[0].body, flight[1].body
+}
+
+func TestServerFinishedThatOvertakesItsHello(t *testing.T) {
+	const real, other = 7, 9
+	feed := func(l *handshakeLoop, typ protocol.MessageType, body []byte, sender uint32) {
+		l.deliver(inboundMsg{typ: typ, body: body, sender: sender})
+	}
+	check := func(t *testing.T, l *handshakeLoop) {
+		t.Helper()
+		if !l.driver.established() || l.peerIndex != real {
+			t.Fatalf("established=%v peer index=%d, want true and %d", l.driver.established(), l.peerIndex, real)
+		}
+	}
+	t.Run("as sent", func(t *testing.T) {
+		l, hello, finished := handFed(t)
+		feed(l, protocol.MessageTypeServerFinished, finished, real)
+		feed(l, protocol.MessageTypeServerHello, hello, real)
+		check(t, l)
+	})
+	t.Run("then an altered hello", func(t *testing.T) {
+		l, hello, finished := handFed(t)
+		feed(l, protocol.MessageTypeServerFinished, finished, real)
+		feed(l, protocol.MessageTypeServerHello, hello, other)
+		// The server sends its flight again.
+		feed(l, protocol.MessageTypeServerHello, hello, real)
+		feed(l, protocol.MessageTypeServerFinished, finished, real)
+		check(t, l)
+	})
+}
+
+func TestDatagramCloseSurvivesTheLossOfItsFirstCopy(t *testing.T) {
+	client, server, epA, epB := dgramPair(t, 1, 0, 0, 0)
+	defer func() { _ = epA.Close() }()
+	defer func() { _ = epB.Close() }()
+
+	lost := false
+	memConn(epA).fault.setTap(func(data []byte) {
+		if ft, err := protocol.PeekDatagramType(data); err == nil && ft == protocol.DatagramFrameClose && !lost {
+			lost = true
+			data[len(data)-1] ^= 1 // fails authentication, which the peer treats as loss
+		}
+	})
+	_ = client.Close()
+
+	done := make(chan error, 1)
+	go func() { _, err := server.Recv(); done <- err }()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Fatal("Recv returned data, want the close")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("the peer never saw the close")
+	}
+}

@@ -10,6 +10,7 @@ package tunnel
 import (
 	"errors"
 	"net"
+	"slices"
 	"time"
 
 	"github.com/sara-star-quant/quantum-go/internal/constants"
@@ -259,6 +260,15 @@ type handshakeLoop struct {
 	peerIndex  uint32
 	seq        uint64
 
+	// hellos holds the sender indices of the peer's Hello messages that the handshake accepted.
+	// The index sits outside the handshake's authentication, so a Finished must repeat one.
+	// ponytail: four slots, one per distinct index seen on an accepted Hello, which takes an
+	// attacker who has that Hello's exact bytes.
+	hellos  [4]uint32
+	nHellos int
+	// early is the sender of a ServerFinished that arrived before its ServerHello.
+	early uint32
+
 	// cookie is the server's anti-DoS cookie echoed on ClientHello resends, set
 	// from a RETRY. retriesHonored bounds how many RETRYs we act on, so a forged
 	// RETRY stream (the index is guessable) cannot drive unbounded resends.
@@ -299,9 +309,43 @@ func (l *handshakeLoop) notePeerIndex(m inboundMsg) {
 	}
 }
 
+// senderAgrees reports whether m may reach the handshake: a Finished must name an index that an
+// accepted Hello named. A refused message is as good as lost, so the peer sends it again.
+func (l *handshakeLoop) senderAgrees(m inboundMsg) bool {
+	finished := m.typ == protocol.MessageTypeClientFinished || m.typ == protocol.MessageTypeServerFinished
+	if !finished || m.foreign || m.sender == 0 { // foreign and zero never move the peer index
+		return true
+	}
+	if l.nHellos == 0 { // the handshake holds it until its Hello arrives
+		l.early = m.sender
+		return true
+	}
+	return slices.Contains(l.hellos[:l.nHellos], m.sender)
+}
+
+// noteHello records the index of a Hello the handshake accepted, now or when it first saw those bytes.
+func (l *handshakeLoop) noteHello(m inboundMsg) {
+	hello := m.typ == protocol.MessageTypeClientHello || m.typ == protocol.MessageTypeServerHello
+	if !hello || m.foreign || m.sender == 0 || l.nHellos == len(l.hellos) {
+		return
+	}
+	if (l.driver.advanced || l.driver.fsm.repeats(m.typ, m.body)) && !slices.Contains(l.hellos[:l.nHellos], m.sender) {
+		l.hellos[l.nHellos] = m.sender
+		l.nHellos++
+	}
+}
+
 // deliver feeds one message to the driver and sends what it answers.
 func (l *handshakeLoop) deliver(m inboundMsg) {
+	if !l.senderAgrees(m) {
+		return
+	}
+	// A held ServerFinished that names another index than this ServerHello is not used.
+	if m.typ == protocol.MessageTypeServerHello && l.early != 0 && l.early != m.sender {
+		l.driver.fsm.earlyFinished = nil
+	}
 	out := l.driver.onInboundFrom(m.typ, m.body, m.foreign)
+	l.noteHello(m)
 	stored := l.peerIndex
 	l.notePeerIndex(m) // the answer goes to the index that asked
 	l.send(out)
