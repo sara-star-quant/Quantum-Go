@@ -132,10 +132,11 @@ func TestMetricsAfterGoodAndFailedHandshakes(t *testing.T) {
 	// A client with the wrong PSK is refused and counted, and never becomes a served connection.
 	bad := randomPSK(t)
 	_, app2, maddr2 := opsPair(t, psk, bad)
-	c2 := dial(t, app2)
-	_, _ = c2.Write([]byte("hello"))
-	_ = c2.SetReadDeadline(time.Now().Add(10 * time.Second))
-	_, _ = c2.Read(make([]byte, 8))
+	if c2, err := tryDial(t, app2); err == nil {
+		_, _ = c2.Write([]byte("hello"))
+		_ = c2.SetReadDeadline(time.Now().Add(10 * time.Second))
+		_, _ = c2.Read(make([]byte, 8))
+	}
 	body = waitMetric(t, maddr2, "handshakes_refused_total", 1)
 	if got := metric(body, "connections_total"); got != 0 {
 		t.Errorf("connections_total = %d after a refused handshake", got)

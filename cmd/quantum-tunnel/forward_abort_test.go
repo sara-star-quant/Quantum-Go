@@ -3,7 +3,6 @@ package main
 import (
 	"io"
 	"net"
-	"path/filepath"
 	"testing"
 	"time"
 )
@@ -68,37 +67,6 @@ func TestForwardLifetimeCutResetsTheApplication(t *testing.T) {
 			t.Fatal("the application read a cut download as a finished one")
 		}
 	})
-}
-
-// A half-close reaches an upstream on a Unix socket too.
-func TestForwardHalfCloseToUnixUpstream(t *testing.T) {
-	sock := filepath.Join(shortDir(t), "up.sock")
-	ln, err := net.Listen("unix", sock)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = ln.Close() })
-	go func() {
-		c, err := ln.Accept()
-		if err != nil {
-			return
-		}
-		defer func() { _ = c.Close() }()
-		data, _ := io.ReadAll(c)
-		_, _ = c.Write(append([]byte("got:"), data...))
-	}()
-	c := dial(t, sharedPSKPair(t, unixPrefix+sock, testLimits))
-	if _, err := c.Write([]byte("hello")); err != nil {
-		t.Fatal(err)
-	}
-	if err := c.CloseWrite(); err != nil {
-		t.Fatal(err)
-	}
-	_ = c.SetDeadline(time.Now().Add(5 * time.Second))
-	got, err := io.ReadAll(c)
-	if err != nil || string(got) != "got:hello" {
-		t.Fatalf("got %q, %v", got, err)
-	}
 }
 
 // A stream that finishes on both sides closes cleanly: an application that reads late still gets

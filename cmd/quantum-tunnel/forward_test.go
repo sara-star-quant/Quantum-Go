@@ -112,13 +112,24 @@ func sharedPSKPair(t *testing.T, upstream string, lim forwardLimits) string {
 
 func dial(t *testing.T, addr string) *net.TCPConn {
 	t.Helper()
-	c, err := net.DialTimeout("tcp", addr, 5*time.Second)
+	c, err := tryDial(t, addr)
 	if err != nil {
 		t.Fatal(err)
 	}
+	return c
+}
+
+// tryDial is dial for a connection the forwarder may refuse. It resets a refused connection,
+// which can reach the client before Dial returns, so there a dial error is a refusal too.
+func tryDial(t *testing.T, addr string) (*net.TCPConn, error) {
+	t.Helper()
+	c, err := net.DialTimeout("tcp", addr, 5*time.Second)
+	if err != nil {
+		return nil, err
+	}
 	_ = c.SetDeadline(time.Now().Add(30 * time.Second))
 	t.Cleanup(func() { _ = c.Close() })
-	return c.(*net.TCPConn)
+	return c.(*net.TCPConn), nil
 }
 
 // A client that finishes sending and then waits for the reply must still get it: the EOF
@@ -252,11 +263,12 @@ func TestForwardWrongPSKIsRejected(t *testing.T) {
 	up, accepted := startUpstream(t, echoHandler)
 	srvAuth := forwardAuth{pskFile: writeSecret(t, "s.hex", randomPSK(t), 0o600)}
 	cliAuth := forwardAuth{pskFile: writeSecret(t, "c.hex", randomPSK(t), 0o600)}
-	c := dial(t, startPair(t, up, srvAuth, cliAuth, testLimits))
-	_, _ = c.Write([]byte("hello"))
-	_ = c.SetReadDeadline(time.Now().Add(10 * time.Second))
-	if n, err := c.Read(make([]byte, 16)); err == nil || n != 0 {
-		t.Fatalf("a client with the wrong PSK got %d bytes back, err %v", n, err)
+	if c, err := tryDial(t, startPair(t, up, srvAuth, cliAuth, testLimits)); err == nil {
+		_, _ = c.Write([]byte("hello"))
+		_ = c.SetReadDeadline(time.Now().Add(10 * time.Second))
+		if n, err := c.Read(make([]byte, 16)); err == nil || n != 0 {
+			t.Fatalf("a client with the wrong PSK got %d bytes back, err %v", n, err)
+		}
 	}
 	if accepted.Load() != 0 {
 		t.Fatalf("the upstream saw %d connections from an unauthenticated client", accepted.Load())
@@ -272,7 +284,10 @@ func TestForwardPerClientIdentities(t *testing.T) {
 	ok := func(identity, key string) bool {
 		p := writeSecret(t, identity+".hex", key, 0o600)
 		addr := startPair(t, up, srvAuth, forwardAuth{pskFile: p, identity: identity}, testLimits)
-		c := dial(t, addr)
+		c, err := tryDial(t, addr)
+		if err != nil {
+			return false
+		}
 		_ = c.SetDeadline(time.Now().Add(10 * time.Second))
 		_, _ = c.Write([]byte("ping"))
 		_ = c.CloseWrite()
@@ -321,14 +336,9 @@ func TestForwardMaxConnections(t *testing.T) {
 	if !roundTrip(a) || !roundTrip(b) {
 		t.Fatal("the first two connections should work")
 	}
-	// The forwarder resets a connection it refuses, which can reach the client before Dial returns.
 	connects := func() bool {
-		c, err := net.DialTimeout("tcp", addr, 5*time.Second)
-		if err != nil {
-			return false
-		}
-		t.Cleanup(func() { _ = c.Close() })
-		return roundTrip(c.(*net.TCPConn))
+		c, err := tryDial(t, addr)
+		return err == nil && roundTrip(c)
 	}
 	if connects() {
 		t.Fatal("a third connection got through a limit of two")
@@ -366,11 +376,13 @@ func TestForwardUpstreamDown(t *testing.T) {
 	ln, _ := net.Listen("tcp", "127.0.0.1:0")
 	dead := ln.Addr().String()
 	_ = ln.Close() // nothing listens here now
-	c := dial(t, sharedPSKPair(t, dead, testLimits))
-	_, _ = c.Write([]byte("hello"))
+	addr := sharedPSKPair(t, dead, testLimits)
 	start := time.Now()
-	_ = c.SetReadDeadline(time.Now().Add(10 * time.Second))
-	_, _ = io.ReadAll(c)
+	if c, err := tryDial(t, addr); err == nil {
+		_, _ = c.Write([]byte("hello"))
+		_ = c.SetReadDeadline(time.Now().Add(10 * time.Second))
+		_, _ = io.ReadAll(c)
+	}
 	if d := time.Since(start); d > 8*time.Second {
 		t.Fatalf("the client waited %v for a dead upstream", d)
 	}
@@ -536,7 +548,7 @@ func TestForwardReloadRotatesKeys(t *testing.T) {
 			t.Fatal("an open connection with the replaced key survived the reload")
 		}
 	}
-	if roundTrip(dial(t, cli.Addr().String())) {
+	if c, err := tryDial(t, cli.Addr().String()); err == nil && roundTrip(c) {
 		t.Fatal("a client with the old key got through after the server reloaded")
 	}
 
@@ -869,12 +881,15 @@ func TestForwardPinsWithKeygenFiles(t *testing.T) {
 			up, _ := startUpstream(t, echoHandler)
 
 			roundTrip := func(addr string) error {
-				c := dial(t, addr)
+				c, err := tryDial(t, addr)
+				if err != nil {
+					return err
+				}
 				_ = c.SetDeadline(time.Now().Add(8 * time.Second))
 				if _, err := c.Write([]byte("x")); err != nil {
 					return err
 				}
-				_, err := io.ReadFull(c, make([]byte, 1))
+				_, err = io.ReadFull(c, make([]byte, 1))
 				return err
 			}
 
