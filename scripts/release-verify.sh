@@ -9,9 +9,9 @@
 # archive, the checksum file and the SBOM have a build provenance attestation whose workflow
 # identity names this tag; the SBOM parses; the Go module proxy resolves the tag to the tagged commit; the archive for this
 # platform carries LICENSE, NOTICE and the third-party notices and its binary reports the tag
-# and the tagged commit. The cosign bundles are
-# checked when cosign is on the PATH; otherwise every signed asset is checked against the provenance
-# bundle when the release has one. scancode.json is signed from v0.0.45 and not verified before that. Needs gh (logged in), curl,
+# and the tagged commit. The provenance bundle, when the release has one,
+# must cover every signed asset. The cosign bundles are checked when cosign is on the PATH, and the
+# last line says so when they were not. scancode.json is signed from v0.0.45 and not verified before that. Needs gh (logged in), curl,
 # python3 and tar. Exits non-zero on the
 # first class of failure it cannot excuse; it prints every check it ran.
 set -uo pipefail
@@ -141,15 +141,15 @@ for f in $signed; do
 done
 # The workflow publishes without it when the attest step leaves no bundle, so absence is not a failure.
 if [ -f provenance.intoto.jsonl ]; then
-	covered=checksums-sha256.txt
-	command -v "$cosign" >/dev/null 2>&1 || covered=$signed
-	for f in $covered; do
+	for f in $signed; do
 		[ -e "$f" ] || continue
 		case "$(identity "$f" --bundle provenance.intoto.jsonl)" in
 		*"/.github/workflows/release.yml@refs/tags/$TAG") pass "provenance.intoto.jsonl covers $f" ;;
 		*) fail "provenance.intoto.jsonl does not verify $f" ;;
 		esac
 	done
+else
+	echo "NOTE  no provenance.intoto.jsonl in this release"
 fi
 
 # SBOM.
@@ -203,5 +203,8 @@ else
 	echo "SKIP  no archive for $os/$arch, binary not run"
 fi
 
-if [ "$failed" -eq 0 ]; then echo "release $TAG verified"; else echo "release $TAG: $failed check(s) failed"; fi
+# A pass says what it left out.
+unchecked=
+if since 0.0.17 && ! command -v "$cosign" >/dev/null 2>&1; then unchecked="; cosign bundles not checked (cosign not found)"; fi
+if [ "$failed" -eq 0 ]; then echo "release $TAG verified$unchecked"; else echo "release $TAG: $failed check(s) failed"; fi
 [ "$failed" -eq 0 ]

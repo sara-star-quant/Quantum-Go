@@ -92,8 +92,14 @@ check "signature bundle replaced" reject 'echo bad >checksums-sha256.txt.sigstor
 check "provenance bundle replaced" reject 'echo bad >provenance.intoto.jsonl'
 check "signature on an unsigned asset" reject 'echo genuine >provenance.intoto.jsonl.sigstore.json'
 check "provenance bundle from another tag" reject 'echo genuine othertag >provenance.intoto.jsonl'
+check "provenance bundle lacks the SBOM" reject 'echo genuine partial >provenance.intoto.jsonl'
+# logged NAME TEXT: the last check's output holds TEXT.
+logged() { grep -q "$2" "$W/log" || { echo "FAIL $1: no '$2' in the output"; failed=1; }; }
+check "no provenance bundle" ok 'rm provenance.intoto.jsonl'
+logged "no provenance bundle" '^NOTE  no provenance.intoto.jsonl'
 export COSIGN=no-such-cosign
 check "genuine release, no cosign" ok :
+logged "genuine release, no cosign" 'verified; cosign bundles not checked'
 check "provenance bundle lacks the SBOM, no cosign" reject 'echo genuine partial >provenance.intoto.jsonl'
 unset COSIGN
 # old TAG: the release as that version published it, under its own version number.
@@ -104,6 +110,7 @@ old() {
 	sum checksums-sha256.txt >>"$GENUINE"
 }
 FAKE_TAG=v0.0.16 check "release before signature bundles and SBOM" ok 'rm ./*.sigstore.json sbom.spdx.json provenance.intoto.jsonl; old v0.0.16'
+FAKE_TAG=v0.0.44 check "release before the signed license scan" ok 'old v0.0.44'
 FAKE_TAG=v0.0.27 check "release before the SBOM" ok 'rm sbom.spdx.json*; old v0.0.27'
 FAKE_TAG=v0.0.28 check "SBOM removed" reject 'rm sbom.spdx.json*; old v0.0.28'
 FAKE_TAG=v0.0.17 check "bundles removed" reject 'rm ./*.sigstore.json; old v0.0.17'
