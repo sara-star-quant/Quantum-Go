@@ -418,7 +418,9 @@ medium, adding fragmentation, reassembly, and return-routability anti-DoS. Full 
 - `senderIndex` sits outside the handshake's authentication. An endpoint drops a Finished message whose
   `senderIndex` differs from that of every accepted ClientHello or ServerHello from the peer, so one altered Finished header
   cannot redirect one direction of the session. A ServerFinished that arrives before the ServerHello is held and
-  used only if the two name the same index. An attacker who alters every copy on the path still can.
+  used only if the two name the same index. An endpoint records four indices and then accepts a Finished with any,
+  so copies of a Hello cannot lock the peer out. An attacker who adds a copy of a Hello and one of a Finished,
+  both naming the same index, can still redirect one direction.
 - CLOSE is not acknowledged, so closing a connection sends it three times. A session also ends on the peer's CLOSE, at
   the forgery limit, when the endpoint closes or after 120 s with no datagram sent or received. A sender whose peer
   has gone is therefore not reaped while it keeps sending: close it from the application.

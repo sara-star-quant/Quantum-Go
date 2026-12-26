@@ -150,6 +150,54 @@ func TestServerFinishedThatOvertakesItsHello(t *testing.T) {
 	})
 }
 
+// Copies of a Hello can name more indices than the handshake records. The peer's own Finished must
+// still pass then, or one end is keyed and the other never is.
+func TestFullHelloSlotsStillAcceptTheRealFinished(t *testing.T) {
+	const real = 7
+	senders := []uint32{1, 2, 3, 4, real}
+	check := func(t *testing.T, l *handshakeLoop) {
+		t.Helper()
+		if !l.driver.established() || l.peerIndex != real {
+			t.Fatalf("established=%v peer index=%d, want true and %d", l.driver.established(), l.peerIndex, real)
+		}
+	}
+	t.Run("server", func(t *testing.T) {
+		conn, _ := memPipe(1, 0, 0, 0)
+		ep := mustEndpoint(t, conn)
+		defer func() { _ = ep.Close() }()
+		client, err := NewSession(RoleInitiator)
+		if err != nil {
+			t.Fatal(err)
+		}
+		server, err := NewSession(RoleResponder)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cd := newDgramDriver(client, nil)
+		first, err := cd.start()
+		if err != nil {
+			t.Fatal(err)
+		}
+		l := &handshakeLoop{ep: ep, ds: &datagramSession{}, src: conn.peer.addr, driver: newDgramDriver(server, nil)}
+		for _, s := range senders {
+			l.deliver(inboundMsg{typ: first[0].typ, body: first[0].body, sender: s})
+		}
+		flight := l.driver.cachedFlight()
+		cd.onInbound(flight[0].typ, flight[0].body)
+		fin := cd.onInbound(flight[1].typ, flight[1].body)
+		l.deliver(inboundMsg{typ: fin[0].typ, body: fin[0].body, sender: real})
+		check(t, l)
+	})
+	t.Run("client", func(t *testing.T) {
+		l, hello, finished := handFed(t)
+		for _, s := range senders {
+			l.deliver(inboundMsg{typ: protocol.MessageTypeServerHello, body: hello, sender: s})
+		}
+		l.deliver(inboundMsg{typ: protocol.MessageTypeServerFinished, body: finished, sender: real})
+		check(t, l)
+	})
+}
+
 func TestDatagramCloseSurvivesTheLossOfItsFirstCopy(t *testing.T) {
 	client, server, epA, epB := dgramPair(t, 1, 0, 0, 0)
 	defer func() { _ = epA.Close() }()

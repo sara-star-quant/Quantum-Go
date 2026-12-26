@@ -261,9 +261,9 @@ type handshakeLoop struct {
 	seq        uint64
 
 	// hellos holds the sender indices of the peer's Hello messages that the handshake accepted.
-	// The index sits outside the handshake's authentication, so a Finished must repeat one.
-	// ponytail: four slots, one per distinct index seen on an accepted Hello, which takes an
-	// attacker who has that Hello's exact bytes.
+	// The index sits outside the handshake's authentication, so a Finished must repeat one while a
+	// slot is free. A copy of a Hello can fill a slot and name the index its own Finished copy uses,
+	// so this stops one altered Finished and no more. Binding the index into the Finished would.
 	hellos  [4]uint32
 	nHellos int
 	// early is the sender of a ServerFinished that arrived before its ServerHello.
@@ -310,7 +310,8 @@ func (l *handshakeLoop) notePeerIndex(m inboundMsg) {
 }
 
 // senderAgrees reports whether m may reach the handshake: a Finished must name an index that an
-// accepted Hello named. A refused message is as good as lost, so the peer sends it again.
+// accepted Hello named. A refused message is as good as lost, so the peer sends it again. With every
+// slot taken the list may not hold the peer's index, so the handshake's own check decides.
 func (l *handshakeLoop) senderAgrees(m inboundMsg) bool {
 	finished := m.typ == protocol.MessageTypeClientFinished || m.typ == protocol.MessageTypeServerFinished
 	if !finished || m.foreign || m.sender == 0 { // foreign and zero never move the peer index
@@ -320,7 +321,7 @@ func (l *handshakeLoop) senderAgrees(m inboundMsg) bool {
 		l.early = m.sender
 		return true
 	}
-	return slices.Contains(l.hellos[:l.nHellos], m.sender)
+	return l.nHellos == len(l.hellos) || slices.Contains(l.hellos[:l.nHellos], m.sender)
 }
 
 // noteHello records the index of a Hello the handshake accepted, now or when it first saw those bytes.
