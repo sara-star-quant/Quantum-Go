@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased][]
 
+### Fixed
+
+- A datagram handshake completes when copies of a Hello name more sender indices than it records. Before, one end could be keyed and the other never.
+- The forward server resets the upstream connection from the moment it dials it, so an early cut does not reach the upstream as an empty request.
+- `scripts/release-verify.sh` checks the provenance bundle against every signed asset with cosign installed too, and its last line names what it did not check.
+
+### Docs
+
+- `docs/PROTOCOL.md` states what the sender index rule stops: one altered Finished. Added copies of a Hello and a Finished can still redirect one direction.
+- The per-address handshake limit names its table of 4096 addresses and asks for a global limit beside it.
+
 ## [0.0.45][] - 2026-12-25
 
 **Theme:** Reliability release for datagram tunnels and forward mode, with a signed license scan. Check the upgrade notes if a program reads forwarded TCP streams, scrapes the demo server's metrics or calls `Session.Rekey`. Wire protocol stays 6.2.

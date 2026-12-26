@@ -239,7 +239,8 @@ type RateLimitConfig struct {
 	// HandshakeRateLimitPerIP is the maximum number of handshakes per second from one address
 	// (IPv6: one /64), with a burst of the same number and at least 1. A refused handshake takes
 	// nothing from the global limit. Clients behind one NAT or proxy share the allowance.
-	// Stream listeners only. 0 means no limit.
+	// Stream listeners only. 0 means no limit. The limiter tracks 4096 addresses. While all of
+	// them are still refilling, a further address meets only HandshakeRateLimit, so set both.
 	HandshakeRateLimitPerIP float64
 }
 
