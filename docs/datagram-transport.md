@@ -59,6 +59,9 @@ HANDSHAKE frame appends an extension before the (possibly fragmented) message:
 `CookieLen` is `0` today; the field exists so a future stateless-retry hardening
 needs no wire change.
 
+`SenderIndex` travels in the clear. A side that supports it also sends the index
+inside its encrypted Finished message, where that copy wins ([PROTOCOL.md](PROTOCOL.md) Section 9).
+
 ## Key design decisions (improve, do not inherit)
 
 - **Nonce is derived, not transmitted.** `nonce = noncePrefix(4B) || seq(8B)`.

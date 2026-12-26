@@ -284,6 +284,20 @@ func TestEncodeDecodeFinished(t *testing.T) {
 	}
 }
 
+// A datagram peer appends its connection index to the Finished. A 6.2 peer reads past it.
+func TestDecodeFinishedReadsPastTrailingBytes(t *testing.T) {
+	codec := protocol.NewCodec()
+	verifyData := bytes.Repeat([]byte{7}, 32)
+	encoded, err := codec.EncodeFinished(protocol.MessageTypeClientFinished, verifyData)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := codec.DecodeFinished(append(encoded, 1, 2, 3, 4))
+	if err != nil || !bytes.Equal(decoded, verifyData) {
+		t.Fatalf("decoded %x, err %v", decoded, err)
+	}
+}
+
 func TestEncodeFinishedInvalidVerifyData(t *testing.T) {
 	codec := protocol.NewCodec()
 

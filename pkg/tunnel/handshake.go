@@ -123,6 +123,12 @@ type Handshake struct {
 	// the stream InitializeKeys at completion. The datagram FSM sets it; the
 	// stream path leaves it false and is byte-for-byte unchanged.
 	datagram bool
+
+	// localIndex is the connection index the datagram driver seals into this side's Finished.
+	// peerIndex holds the one the peer sealed into its own. Zero means none: the stream transport has no
+	// index and a 6.2 datagram peer seals none.
+	localIndex uint32
+	peerIndex  uint32
 }
 
 // initializeSessionKeys installs traffic keys at handshake completion, choosing
@@ -377,6 +383,7 @@ func (h *Handshake) CreateClientFinished() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	plaintext = h.sealIndex(plaintext)
 
 	// Encrypt with handshake key
 	ciphertext, err := h.sendCipher.Seal(plaintext, nil)
@@ -430,6 +437,8 @@ func (h *Handshake) ProcessServerFinished(data []byte) error {
 	if !crypto.ConstantTimeCompare(verifyData, expectedVerifyData) {
 		return qerrors.NewProtocolError("handshake", qerrors.ErrAuthenticationFailed)
 	}
+
+	h.noteSealedIndex(plaintext)
 
 	// Add plaintext to transcript: ClientFinished covers it.
 	h.transcript.Write(plaintext)
@@ -671,6 +680,8 @@ func (h *Handshake) ProcessClientFinished(data []byte) error {
 		return err
 	}
 
+	h.noteSealedIndex(plaintext)
+
 	// The client proved it holds the key, so the identity it named is now a fact.
 	h.session.setPeerIdentity(h.matchedPSKIdentity, h.pskKey)
 
@@ -705,6 +716,7 @@ func (h *Handshake) CreateServerFinished() ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
+	plaintext = h.sealIndex(plaintext)
 
 	// Encrypt with handshake key
 	ciphertext, err := h.sendCipher.Seal(plaintext, nil)
@@ -721,6 +733,26 @@ func (h *Handshake) CreateServerFinished() ([]byte, error) {
 }
 
 // --- Helper Functions ---
+
+// finishedIndexAt is where a sealed connection index starts: after the header and verify_data.
+const finishedIndexAt = protocol.HeaderSize + 32
+
+// sealIndex appends this side's connection index to an encoded Finished, so the AEAD covers it.
+func (h *Handshake) sealIndex(finished []byte) []byte {
+	if h.localIndex == 0 {
+		return finished
+	}
+	finished = binary.BigEndian.AppendUint32(finished, h.localIndex)
+	binary.BigEndian.PutUint32(finished[1:], uint32(len(finished)-protocol.HeaderSize)) // #nosec G115 -- 36 bytes
+	return finished
+}
+
+// noteSealedIndex reads the peer's connection index from a Finished that verified.
+func (h *Handshake) noteSealedIndex(finished []byte) {
+	if len(finished) >= finishedIndexAt+4 {
+		h.peerIndex = binary.BigEndian.Uint32(finished[finishedIndexAt:])
+	}
+}
 
 // foldStaticSecret mixes the static-key authentication secret into the master
 // secret before handshake keys are derived. A no-op in unauthenticated mode.

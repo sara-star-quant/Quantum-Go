@@ -142,7 +142,10 @@ Over a stream transport, ClientHello, ServerHello, and HelloRetryRequest are fra
 `type(1) || len32(payload) || payload`. ClientFinished and ServerFinished are sent as encrypted records,
 `len32(L) || nonce(12) || aead_ct`, where `aead_ct` is the AEAD seal of the framed Finished message
 (`type(1) || len32(32) || verify_data`) under the sender's direction of the handshake key, with empty AAD:
-ClientFinished uses `init_key` and ServerFinished uses `resp_key` (Section 5.4).
+ClientFinished uses `init_key` and ServerFinished uses `resp_key` (Section 5.4). Over the datagram transport
+the sender appends its own connection index (Section 9), so the message is
+`type(1) || len32(36) || verify_data(32) || index(4)`. A receiver takes `verify_data` from the first 32 bytes
+of the payload and ignores bytes it does not know.
 Unlike the data plane, the 12-byte nonce travels in the record: it is a 4-byte zero prefix followed by an
 8-byte big-endian counter that starts at 0 for each direction, so both Finished records carry an all-zero
 nonce. The handshake IVs of Section 5.4 are not used for these records. `L` is the length of
@@ -216,8 +219,8 @@ The suite is therefore bound both by the explicit echo and by the transcript.
 The transcript is the concatenation of the handshake messages in order: the framed ClientHello(s) and
 ServerHello, then the plaintext Finished messages in the order ServerFinished, ClientFinished (Section 5.1), with the
 HelloRetryRequest substitution of Section 5.2 when a retry occurs. "Framed" means each message with its
-5-byte header (`type || len32(payload)`), and a Finished message in the transcript is the plaintext
-`type(1) || len32(32) || verify_data` before encryption.
+5-byte header (`type || len32(payload)`). A Finished message in the transcript is the whole plaintext before
+encryption, the datagram connection index included (Section 5.1).
 
 ```
 server_verify_data = KDF( "CH-KEM-Tunnel-ServerFinished", [ master_secret, transcript_through_ServerHello ], 32 )
@@ -415,12 +418,15 @@ medium, adding fragmentation, reassembly, and return-routability anti-DoS. Full 
 - Records use the same `nonce_prefix || seq` AEAD nonce (the datagram prefix label, Section 5.4) with the
   epoch bound into the AAD (Section 8). Optional per-frame padding to the MTU resists traffic-analysis
   fingerprinting, and an authenticated source-address change (roaming) is accepted without a new handshake.
-- `senderIndex` sits outside the handshake's authentication. An endpoint drops a Finished message whose
-  `senderIndex` differs from that of every accepted ClientHello or ServerHello from the peer, so one altered Finished header
-  cannot redirect one direction of the session. A ServerFinished that arrives before the ServerHello is held and
-  used only if the two name the same index. An endpoint records four indices and then accepts a Finished with any,
-  so copies of a Hello cannot lock the peer out. An attacker who adds a copy of a Hello and one of a Finished,
-  both naming the same index, can still redirect one direction.
+- The header's `senderIndex` sits outside the handshake's authentication. Each side therefore also sends its
+  index inside its Finished message (Section 5.1), where the AEAD covers it. A receiver that finds it there sends to
+  that index, whatever later headers say. The header decides before that message. It also decides for a peer
+  that sends no index.
+- An endpoint drops a Finished message whose header `senderIndex` differs from that of every accepted ClientHello
+  or ServerHello from the peer. A ServerFinished that arrives before the ServerHello is held and used only if the
+  two headers name the same index. An endpoint records four indices and then accepts a Finished with any, so copies
+  of a Hello cannot lock the peer out. With a peer that sends no index in its Finished, an attacker who adds a copy
+  of a Hello and one of a Finished, both naming the same index, can redirect one direction of the session.
 - CLOSE is not acknowledged, so closing a connection sends it three times. A session also ends on the peer's CLOSE, at
   the forgery limit, when the endpoint closes or after 120 s with no datagram sent or received. A sender whose peer
   has gone is therefore not reaped while it keeps sending: close it from the application.

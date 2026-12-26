@@ -2,22 +2,28 @@ package tunnel
 
 import (
 	"bytes"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/sara-star-quant/quantum-go/pkg/protocol"
 )
 
-// alterFirst delivers, ahead of each frame of the first flight of msg, a copy that names another
-// sender index. The index is outside the handshake's authentication, so the copy is otherwise valid.
-func alterFirst(from *memPacketConn, msg protocol.MessageType) {
-	seen := map[uint16]bool{}
+// alterFirst delivers, ahead of each frame of the first flight of each of msgs, a copy that names
+// another sender index. The index is outside the handshake's authentication, so the copy is otherwise
+// valid.
+func alterFirst(from *memPacketConn, msgs ...protocol.MessageType) {
+	type frame struct {
+		msg    protocol.MessageType
+		offset uint16
+	}
+	seen := map[frame]bool{}
 	from.fault.setTap(func(data []byte) {
 		h, _, err := protocol.ParseDatagramHandshake(data)
-		if err != nil || h.MsgType != msg || seen[h.FragOffset] {
+		if err != nil || !slices.Contains(msgs, h.MsgType) || seen[frame{h.MsgType, h.FragOffset}] {
 			return
 		}
-		seen[h.FragOffset] = true
+		seen[frame{h.MsgType, h.FragOffset}] = true
 		altered := bytes.Clone(data)
 		altered[protocol.DatagramHeaderSize] ^= 0x80
 		from.peer.enqueue(memPacket{data: altered, src: from.addr})
@@ -47,6 +53,59 @@ func TestAlteredSenderIndexLeavesBothDirectionsWorking(t *testing.T) {
 			deliver(t, client, server, "up")
 			deliver(t, server, client, "down")
 		})
+	}
+}
+
+// A copy of a Hello can name an index that a copy of the Finished then repeats. Both ends send the
+// index inside the sealed Finished, so neither direction follows the copies.
+func TestCopiedHelloAndFinishedCannotRedirect(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		fromServer bool
+		msgs       []protocol.MessageType
+	}{
+		{"from the client", false, []protocol.MessageType{protocol.MessageTypeClientHello, protocol.MessageTypeClientFinished}},
+		{"from the server", true, []protocol.MessageType{protocol.MessageTypeServerHello, protocol.MessageTypeServerFinished}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			client, server, epA, epB := dgramPairOn(t, func(a, b *memPacketConn) {
+				from := a
+				if tc.fromServer {
+					from = b
+				}
+				alterFirst(from, tc.msgs...)
+			}, 1, 0, 0, 0)
+			defer func() { _ = epA.Close() }()
+			defer func() { _ = epB.Close() }()
+			deliver(t, client, server, "up")
+			deliver(t, server, client, "down")
+		})
+	}
+}
+
+// Once the client holds the sealed index, a later header cannot move it, resends included.
+func TestSealedIndexOutranksTheHeader(t *testing.T) {
+	const sealed, header = 7, 9
+	l, hello, finished := handFedFrom(t, sealed)
+	var sentTo []uint32
+	memConn(l.ep).fault.setTap(func(data []byte) {
+		if h, _, err := protocol.ParseDatagramHandshake(data); err == nil && h.MsgType == protocol.MessageTypeClientFinished {
+			sentTo = append(sentTo, h.RecvIndex)
+		}
+	})
+	for _, m := range []inboundMsg{
+		{typ: protocol.MessageTypeServerHello, body: hello},
+		{typ: protocol.MessageTypeServerFinished, body: finished},
+		{typ: protocol.MessageTypeServerFinished, body: finished}, // asks for the last flight again
+	} {
+		m.sender = header
+		l.deliver(m)
+	}
+	if !l.driver.established() || l.peerIndex != sealed {
+		t.Fatalf("established=%v peer index=%d, want true and %d", l.driver.established(), l.peerIndex, sealed)
+	}
+	if !slices.Equal(sentTo, []uint32{sealed, sealed}) {
+		t.Fatalf("ClientFinished went to %v, want %d twice", sentTo, sealed)
 	}
 }
 
@@ -99,6 +158,12 @@ func TestJunkHellosDoNotCrowdOutTheRealOne(t *testing.T) {
 // answering flight, so a test can deliver the flight in any order and with any sender index.
 func handFed(t *testing.T) (l *handshakeLoop, hello, finished []byte) {
 	t.Helper()
+	return handFedFrom(t, 0) // a 6.2 server, which seals no index
+}
+
+// handFedFrom works like handFed, with a server that seals serverIndex in its Finished.
+func handFedFrom(t *testing.T, serverIndex uint32) (l *handshakeLoop, hello, finished []byte) {
+	t.Helper()
 	conn, _ := memPipe(1, 0, 0, 0)
 	ep := mustEndpoint(t, conn)
 	t.Cleanup(func() { _ = ep.Close() })
@@ -115,7 +180,9 @@ func handFed(t *testing.T) (l *handshakeLoop, hello, finished []byte) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	flight := newDgramDriver(server, nil).onInbound(first[0].typ, first[0].body)
+	sd := newDgramDriver(server, nil)
+	sd.fsm.hs.localIndex = serverIndex
+	flight := sd.onInbound(first[0].typ, first[0].body)
 	if len(flight) != 2 {
 		t.Fatalf("server answered with %d messages, want 2", len(flight))
 	}

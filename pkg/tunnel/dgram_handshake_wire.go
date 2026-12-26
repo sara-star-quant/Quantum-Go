@@ -261,9 +261,9 @@ type handshakeLoop struct {
 	seq        uint64
 
 	// hellos holds the sender indices of the peer's Hello messages that the handshake accepted.
-	// The index sits outside the handshake's authentication, so a Finished must repeat one while a
-	// slot is free. A copy of a Hello can fill a slot and name the index its own Finished copy uses,
-	// so this stops one altered Finished and no more. Binding the index into the Finished would.
+	// The header index sits outside the handshake's authentication, so a Finished must repeat one
+	// while a slot is free. A peer that seals its index into the Finished needs no more than that.
+	// With a 6.2 peer the header decides, so copies of a Hello plus a Finished can redirect.
 	hellos  [4]uint32
 	nHellos int
 	// early is the sender of a ServerFinished that arrived before its ServerHello.
@@ -291,6 +291,7 @@ const maxHonoredRetries = 3
 // ServerFinished, so run returns then and a background loop keeps answering a
 // retransmitted server flight with the cached ClientFinished until the linger ends.
 func (l *handshakeLoop) run() (*Session, error) {
+	l.driver.fsm.hs.localIndex = l.localIndex // sealed into this side's Finished
 	initiator := l.driver.fsm.role == RoleInitiator
 	if initiator {
 		msgs, err := l.driver.start()
@@ -349,6 +350,9 @@ func (l *handshakeLoop) deliver(m inboundMsg) {
 	l.noteHello(m)
 	stored := l.peerIndex
 	l.notePeerIndex(m) // the answer goes to the index that asked
+	if sealed := l.driver.fsm.hs.peerIndex; sealed != 0 {
+		l.peerIndex = sealed // outranks every header; a 6.2 peer seals none
+	}
 	l.send(out)
 	if !l.driver.advanced {
 		l.peerIndex = stored // a replayed or dropped message proves nothing

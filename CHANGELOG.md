@@ -10,12 +10,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A datagram handshake completes when copies of a Hello name more sender indices than it records. Before, one end could be keyed and the other never.
+- Each end of a datagram session sends its connection index inside the encrypted Finished message. Between peers that both do, altered or copied handshake headers no longer redirect one direction of the session. Older 6.2 peers interoperate and keep the old rule. Wire protocol stays 6.2.
 - The forward server resets the upstream connection from the moment it dials it, so an early cut does not reach the upstream as an empty request.
 - `scripts/release-verify.sh` checks the provenance bundle against every signed asset with cosign installed too, and its last line names what it did not check.
 
 ### Docs
 
-- `docs/PROTOCOL.md` states what the sender index rule stops: one altered Finished. Added copies of a Hello and a Finished can still redirect one direction.
+- `docs/PROTOCOL.md` describes the connection index in the Finished message. It names what stays possible with a peer that sends none.
 - The per-address handshake limit names its table of 4096 addresses and asks for a global limit beside it.
 
 ## [0.0.45][] - 2026-12-25
