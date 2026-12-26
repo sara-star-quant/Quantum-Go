@@ -43,7 +43,11 @@ func dialUpstream(upstream string, timeout time.Duration) (net.Conn, error) {
 		}
 		return net.DialTimeout("unix", path, timeout)
 	}
-	return net.DialTimeout("tcp", upstream, timeout)
+	c, err := net.DialTimeout("tcp", upstream, timeout)
+	if err == nil {
+		resetOnClose(c)
+	}
+	return c, err
 }
 
 // connLabel names a local connection for the log. A Unix socket peer has no address, so it reads

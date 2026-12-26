@@ -374,11 +374,7 @@ func startForwardClient(listen, connect string, cfg tunnel.TransportConfig, lim 
 				time.Sleep(100 * time.Millisecond) // out of descriptors and the like: do not spin
 				continue
 			}
-			// Reset on any close until pipe has finished the stream: a failed dial or a full
-			// table must not read as an empty answer.
-			if tc, ok := conn.(*net.TCPConn); ok {
-				_ = tc.SetLinger(0)
-			}
+			resetOnClose(conn) // a failed dial or a full table must not read as an empty answer
 			select {
 			case sem <- struct{}{}:
 			default:
@@ -413,6 +409,15 @@ func startForwardClient(listen, connect string, cfg tunnel.TransportConfig, lim 
 	return f, nil
 }
 
+// resetOnClose makes any close of a TCP connection a reset until pipe sees the peer's EOF frame.
+// Until then a close has cut the stream short: an abort, a reload, a lifetime cut or the kernel at
+// exit, and a clean close would read as a complete message. It is set where the socket is made.
+func resetOnClose(conn net.Conn) {
+	if tc, ok := conn.(*net.TCPConn); ok {
+		_ = tc.SetLinger(0)
+	}
+}
+
 // pipe copies both directions between a TCP connection and a tunnel until each side has
 // finished, or until either fails, and returns the byte counts (TCP to tunnel, tunnel to TCP).
 // A connection is idle only when neither direction moved data for the idle timeout, so a long
@@ -420,13 +425,8 @@ func startForwardClient(listen, connect string, cfg tunnel.TransportConfig, lim 
 func pipe(conn net.Conn, t *tunnel.Tunnel, idle time.Duration) (sent, recv int64) {
 	var once sync.Once
 	var halves atomic.Int32
-	// Until the peer's EOF frame arrives, any close has cut the stream short: an abort here, a
-	// reload or lifetime cut elsewhere, or the kernel at exit. A reset tells the app so; a clean
-	// close would read as a complete message.
+	resetOnClose(conn) // the callers set it too, when they make the socket
 	tcp, isTCP := conn.(*net.TCPConn)
-	if isTCP {
-		_ = tcp.SetLinger(0)
-	}
 	abort := func() {
 		once.Do(func() {
 			_ = conn.Close()
@@ -466,10 +466,7 @@ func pipe(conn net.Conn, t *tunnel.Tunnel, idle time.Duration) (sent, recv int64
 	// The client does the same for its own rekey: an upload can end before the server has read
 	// the request, and the answer would reset a closed connection and drop what is unread.
 	halfDone := func() {
-		if halves.Add(1) != 2 {
-			return
-		}
-		if waitForPeer {
+		if halves.Add(1) != 2 || waitForPeer {
 			return
 		}
 		if !t.Session().IsRekeyInProgress() {

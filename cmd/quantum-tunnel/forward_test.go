@@ -343,6 +343,14 @@ func TestForwardMaxConnections(t *testing.T) {
 	if connects() {
 		t.Fatal("a third connection got through a limit of two")
 	}
+	// The refusal is a reset: a clean end would read as an empty answer. The dial can lose to it.
+	if c, err := net.DialTimeout("tcp", addr, 5*time.Second); err == nil {
+		defer func() { _ = c.Close() }()
+		_ = c.SetDeadline(time.Now().Add(10 * time.Second))
+		if _, err := io.ReadAll(c); err == nil {
+			t.Fatal("a refused connection ended cleanly")
+		}
+	}
 	_ = a.Close()
 	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
