@@ -465,19 +465,37 @@ func (r *connRegistry) remove(index uint32) {
 	delete(r.byIndex, index)
 }
 
-// idleSince returns established sessions whose last datagram activity predates
-// cutoffNanos. It only snapshots under the lock; the caller tears the victims down
+// overdue returns the established sessions to reap and those to probe. A 6.3 peer
+// answers probes, so only frames from it keep its session; datagrams sent to an older
+// peer count too. It only snapshots under the lock; the caller acts on the result
 // afterwards (teardown re-acquires the lock, so holding it here would deadlock).
-func (r *connRegistry) idleSince(cutoffNanos int64) []*datagramSession {
+func (r *connRegistry) overdue(idleBefore, quietBefore int64) (idle, probe []*datagramSession) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	var idle []*datagramSession
 	for _, ds := range r.byIndex {
-		if ds.getSession() != nil && ds.getSession().lastActivityNanos.Load() < cutoffNanos {
+		s := ds.getSession()
+		if s == nil {
+			continue
+		}
+		if s.Version.Minor < 3 {
+			if s.lastActivityNanos.Load() < idleBefore {
+				idle = append(idle, ds)
+			}
+			continue
+		}
+		heard, sent := s.lastHeardNanos.Load(), s.waitingNanos.Load()
+		since, waiting := heard, sent >= heard
+		if waiting {
+			since = sent // the clock of a sender starts at its first unanswered send
+		}
+		switch {
+		case since < idleBefore:
 			idle = append(idle, ds)
+		case waiting && heard < quietBefore:
+			probe = append(probe, ds)
 		}
 	}
-	return idle
+	return idle, probe
 }
 
 // addHalfOpenLocked admits one half-open session, or returns false if the global
@@ -1067,9 +1085,9 @@ func (e *DatagramEndpoint) Serve() {
 	wg.Wait()
 }
 
-// reapIdle tears down sessions with no datagram activity within idleTimeout. It
-// snapshots victims under the registry lock, then tears them down outside it.
-// There is no FIN over UDP, so idle reaping is the primary teardown mechanism.
+// reapIdle tears down sessions idle for idleTimeout and probes the peers that have
+// gone quiet under outbound data. There is no FIN over UDP, so this is the primary
+// teardown mechanism.
 func (e *DatagramEndpoint) reapIdle() {
 	interval := e.idleTimeout / 4
 	if interval <= 0 {
@@ -1082,8 +1100,12 @@ func (e *DatagramEndpoint) reapIdle() {
 		case <-e.done:
 			return
 		case <-ticker.C:
-			cutoff := time.Now().Add(-e.idleTimeout).UnixNano()
-			for _, ds := range e.registry.idleSince(cutoff) {
+			now := time.Now()
+			idle, probe := e.registry.overdue(now.Add(-e.idleTimeout).UnixNano(), now.Add(-interval).UnixNano())
+			for _, ds := range probe {
+				e.sendControl(ds, ds.getSession(), protocol.DatagramFramePing, 1)
+			}
+			for _, ds := range idle {
 				if ds.getSession() != nil {
 					ds.getSession().Close()
 				}
@@ -1176,6 +1198,7 @@ func (e *DatagramEndpoint) routeDatagram(src net.Addr, data []byte) error {
 			ds.setPeerAddr(src)
 		}
 		sess.BytesReceived.Add(int64(len(pt)))
+		sess.lastHeardNanos.Store(coarseTimeNanos())
 		n := sess.PacketsRecv.Add(1)
 		select {
 		case ds.recvCh <- pt:
@@ -1188,7 +1211,7 @@ func (e *DatagramEndpoint) routeDatagram(src net.Addr, data []byte) error {
 			go func() { _ = (&DatagramConn{ep: e, ds: ds}).Rekey() }()
 		}
 		return nil
-	case protocol.DatagramFrameClose:
+	case protocol.DatagramFrameClose, protocol.DatagramFramePing, protocol.DatagramFramePong:
 		hdr, body, perr := protocol.ParseDatagramHeader(data)
 		if perr != nil {
 			return perr
@@ -1199,12 +1222,14 @@ func (e *DatagramEndpoint) routeDatagram(src net.Addr, data []byte) error {
 		}
 		// A server may close before the client publishes its session: hold the CLOSE like early
 		// data, with one slot of its own so that early data cannot crowd it out.
-		if ds.getSession() == nil && (ds.stashEarly(data, src, earlyDatagramCap+1) || ds.getSession() == nil) {
+		// A PING or PONG that early means nothing: the sender probes again.
+		if ds.getSession() == nil && (ft != protocol.DatagramFrameClose ||
+			ds.stashEarly(data, src, earlyDatagramCap+1) || ds.getSession() == nil) {
 			return nil
 		}
-		// A CLOSE is authenticated like a data frame (AEAD tag over the header):
-		// teardown only on a verified, replay-fresh CLOSE, so an off-path attacker
-		// who learns the index cannot kill the session.
+		// A control frame is authenticated like a data frame (AEAD tag over the header):
+		// act only on a verified, replay-fresh one, so an off-path attacker who learns
+		// the index cannot kill the session or keep it alive.
 		if !ds.getSession().dgramReplay.Admissible(hdr.Seq) {
 			return nil
 		}
@@ -1217,8 +1242,19 @@ func (e *DatagramEndpoint) routeDatagram(src net.Addr, data []byte) error {
 		if !ds.getSession().dgramReplay.Check(hdr.Seq) {
 			return nil
 		}
-		ds.getSession().Close()
-		ds.teardown(e.registry)
+		s := ds.getSession()
+		if ft == protocol.DatagramFrameClose {
+			s.Close()
+			ds.teardown(e.registry)
+			return nil
+		}
+		s.lastHeardNanos.Store(coarseTimeNanos())
+		if !addrEqual(ds.currentPeerAddr(), src) {
+			ds.setPeerAddr(src) // authenticated roaming, as for data
+		}
+		if ft == protocol.DatagramFramePing {
+			e.sendControl(ds, s, protocol.DatagramFramePong, 1) // one answer per probe
+		}
 		return nil
 	case protocol.DatagramFrameRetry:
 		// A server's anti-DoS RETRY: hand the cookie to the initiator handshake

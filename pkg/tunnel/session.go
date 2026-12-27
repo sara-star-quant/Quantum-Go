@@ -217,6 +217,11 @@ type Session struct {
 	dgramEpochs       *datagramEpochState
 	dgramReplay       *DatagramReplayWindow
 	lastActivityNanos atomic.Int64
+	// lastHeardNanos is the last authenticated, replay-fresh frame from the peer and
+	// waitingNanos the first application data sent since then, which the peer has yet to
+	// answer. The reaper reads them for 6.3 peers.
+	lastHeardNanos atomic.Int64
+	waitingNanos   atomic.Int64
 
 	// dgramAuthFailures counts datagrams whose AEAD open failed, across every epoch. At
 	// authFailureLimit (zero means the AEAD's budget, see authFailureBudget) the session closes: an

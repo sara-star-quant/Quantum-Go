@@ -1,8 +1,8 @@
 # Quantum-Go Wire Protocol Specification
 
 **Status:** Interop profile, descriptive of the current implementation.
-**Wire protocol version:** 6.2
-**Describes:** release v0.0.46
+**Wire protocol version:** 6.3
+**Describes:** release v0.0.46 and the unreleased 6.3 datagram frames
 **Last updated:** 2026-12-27
 
 This document specifies the Quantum-Go tunnel handshake and KEM negotiation on the wire, so that an
@@ -17,7 +17,7 @@ makes, with its status and evidence, is in `docs/technical/CLAIMS.md`.
 
 Two independent version numbers appear and MUST NOT be conflated:
 
-- **Wire protocol version** `protocol.Current = 6.2` (major 6, minor 2). Carried in ClientHello and
+- **Wire protocol version** `protocol.Current = 6.3` (major 6, minor 3). Carried in ClientHello and
   ServerHello. Compatibility is major-only: a peer accepts another peer iff the major versions match. Major
   5 length-prefixes the KEM material so the wire carries suite-dependent key and ciphertext sizes.
 - **KEM combiner version** `0x0002`. A fixed 2-byte tag bound into the CH-KEM-v1 combiner transcript for
@@ -174,7 +174,7 @@ HelloRetryRequest:
   version(2) || kem_suite(2)                              (frame header 05 00000004)
 ```
 
-`version` is `major(1) || minor(1)`; protocol 6.2 is `06 02`. For CH-KEM-v1, `pk` is `x25519(32) ||
+`version` is `major(1) || minor(1)`; protocol 6.3 is `06 03`. For CH-KEM-v1, `pk` is `x25519(32) ||
 mlkem1024(1568)` and `ct` is `x25519_ephemeral(32) || mlkem1024_ct(1568)`. The two flags are the last two
 fields of the payload, in the order shown, and both are required. Each flag is 0 or 1; any other value fails the
 handshake with a generic alert, as do a missing flag, an empty `kem_suites` list and a field placed anywhere else.
@@ -428,8 +428,14 @@ medium, adding fragmentation, reassembly, and return-routability anti-DoS. Full 
   of a Hello cannot lock the peer out. With a peer that sends no index in its Finished, an attacker who adds a copy
   of a Hello and one of a Finished, both naming the same index, can redirect one direction of the session.
 - CLOSE is not acknowledged, so closing a connection sends it three times. A session also ends on the peer's CLOSE, at
-  the forgery limit, when the endpoint closes or after 120 s with no datagram sent or received. A sender whose peer
-  has gone is therefore not reaped while it keeps sending: close it from the application.
+  the forgery limit, when the endpoint closes or when it sits idle for 120 s (below).
+- PING (frame type 0x05) and PONG (0x06) exist from 6.3. Both use the common header with an empty sealed body, like CLOSE,
+  and pass the same authentication and replay checks. An endpoint answers each fresh PING with one PONG and never answers
+  a PONG. It sends a PING only to a peer that announced 6.3 or later, while application data waits for an answer and
+  the peer has been silent for at least 30 s. It checks every 30 s. For such a peer only fresh authenticated DATA,
+  PING and PONG frames from it count. The 120 s run from the last such frame or, if data waits, from the first
+  send after it. A peer that has gone therefore costs one timeout plus at most one check. For an older peer the timer counts
+  datagrams in both directions, so a sender stays open while it keeps sending: close it from the application.
 
 ## 10. Key-schedule labels (domain separation)
 

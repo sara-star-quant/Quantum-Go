@@ -86,6 +86,7 @@ func (s *Session) InitializeDatagramKeys(masterSecret []byte, cipherSuite consta
 	}
 	s.dgramReplay = NewDatagramReplayWindow()
 	s.lastActivityNanos.Store(time.Now().UnixNano())
+	s.lastHeardNanos.Store(time.Now().UnixNano())
 
 	s.EstablishedAt = time.Now()
 	s.SetState(SessionStateEstablished)

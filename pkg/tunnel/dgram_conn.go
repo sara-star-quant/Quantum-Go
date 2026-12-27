@@ -84,6 +84,7 @@ func (c *DatagramConn) Send(p []byte) error {
 	}
 	s.BytesSent.Add(int64(len(p)))
 	s.PacketsSent.Add(1)
+	s.noteDataSent()
 
 	// Rotate the epoch well before the per-epoch key budget is exhausted. Only the
 	// initiator drives rekey; it runs in the background so Send never blocks.
@@ -183,6 +184,7 @@ func (c *DatagramConn) SendBatch(payloads [][]byte) error {
 	}
 	s.BytesSent.Add(total)
 	s.PacketsSent.Add(int64(len(payloads)))
+	s.noteDataSent()
 	if s.Role == RoleInitiator && !c.ds.rekeyActive.Load() && s.datagramRekeyDue(lastSeq) {
 		go func() { _ = c.Rekey() }()
 	}
@@ -233,25 +235,38 @@ const closeCopies = 3
 // Close sends a best-effort authenticated CLOSE and tears the session down
 // locally. It is idempotent.
 func (c *DatagramConn) Close() error {
-	s := c.ds.getSession()
-	if s != nil {
-		seq := s.nextDatagramSeq()
-		cur, prefix := s.datagramSendState()
-		header := protocol.EncodeDatagramHeader(protocol.DatagramHeader{
-			Type:      protocol.DatagramFrameClose,
-			Epoch:     cur.epoch,
-			RecvIndex: c.ds.peerIndex,
-			Seq:       seq,
-		})
-		if frame, err := s.sealDatagramTo(cur, prefix, header, header, seq, nil, nil); err == nil {
-			for range closeCopies {
-				_, _ = c.ep.conn.WriteTo(frame, c.ds.currentPeerAddr())
-			}
-		}
+	if s := c.ds.getSession(); s != nil {
+		c.ep.sendControl(c.ds, s, protocol.DatagramFrameClose, closeCopies)
 		s.Close()
 	}
 	c.ds.teardown(c.ep.registry)
 	return nil
+}
+
+// noteDataSent starts the wait for an answer. Later sends leave the start where it is.
+func (s *Session) noteDataSent() {
+	if s.waitingNanos.Load() <= s.lastHeardNanos.Load() {
+		s.waitingNanos.Store(coarseTimeNanos())
+	}
+}
+
+// sendControl seals an empty frame of type ft and writes it to the peer, best effort.
+func (e *DatagramEndpoint) sendControl(ds *datagramSession, s *Session, ft protocol.DatagramFrameType, copies int) {
+	seq := s.nextDatagramSeq()
+	cur, prefix := s.datagramSendState()
+	header := protocol.EncodeDatagramHeader(protocol.DatagramHeader{
+		Type:      ft,
+		Epoch:     cur.epoch,
+		RecvIndex: ds.peerIndex,
+		Seq:       seq,
+	})
+	frame, err := s.sealDatagramTo(cur, prefix, header, header, seq, nil, nil)
+	if err != nil {
+		return
+	}
+	for range copies {
+		_, _ = e.conn.WriteTo(frame, ds.currentPeerAddr())
+	}
 }
 
 // RemoteAddr returns the peer's current address, which follows the peer across

@@ -38,7 +38,7 @@ Common 14-byte header (all frame types):
 [FrameType:1][Epoch:1][RecvIndex:4 BE][Seq:8 BE]
 ```
 
-- **FrameType**: DATA, HANDSHAKE, CLOSE, or RETRY (RETRY reserved for a future stateless-retry exchange).
+- **FrameType**: DATA, HANDSHAKE, CLOSE, RETRY, PING or PONG.
 - **Epoch**: selects the receive cipher for DATA frames (see *Rekey*). Carried
   in the clear but authenticated: the AEAD AAD is the entire 14-byte header, so a
   flipped epoch is rejected, not merely mis-routed.
@@ -111,9 +111,11 @@ inside its encrypted Finished message, where that copy wins ([PROTOCOL.md](PROTO
   per-source concurrent-buffer cap, per-message size cap, and a timeout.
 
 - **No FIN over UDP.** Sessions are reaped by idle timeout; CLOSE is a
-  best-effort datagram, sent three times and never relied upon. Sending counts
-  as activity, so a session that keeps sending to a vanished peer stays open
-  until the application closes it. `Send` emits one datagram per call and
+  best-effort datagram, sent three times and never relied upon. A side that
+  sends data and hears nothing probes a 6.3 peer with a sealed PING, so a
+  session to a vanished peer closes about one idle timeout after its data goes
+  unanswered. An older peer
+  answers no probe, so sending alone keeps that session open. `Send` emits one datagram per call and
   rejects payloads larger than `DatagramMaxDataPayload` (no PMTU discovery).
 
 ## DoS posture

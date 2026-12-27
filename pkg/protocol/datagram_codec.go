@@ -63,6 +63,10 @@ const (
 	// (HelloRetryRequest style). It is defined now so adding that anti-DoS
 	// hardening needs no wire change.
 	DatagramFrameRetry DatagramFrameType = 0x04
+	// DatagramFramePing asks the peer to show it is still there, and DatagramFramePong
+	// answers. Both are sealed and empty, like CLOSE, and go only to peers on 6.3 or later.
+	DatagramFramePing DatagramFrameType = 0x05
+	DatagramFramePong DatagramFrameType = 0x06
 )
 
 // Datagram wire-format sizes.

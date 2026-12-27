@@ -7,8 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased][]
 
+**Upgrade:** wire protocol 6.3 is compatible with 6.x peers. Between 6.3 peers a datagram session now closes when its peer stops answering, so a long-running sender must handle `ErrTunnelClosed` and dial again.
+
 ### Added
 
+- Datagram PING and PONG frames. A side that sends data and hears nothing back probes its peer. Only frames from the peer then keep the session alive.
 - `AcceptRetryObserver` reports when a stream listener cannot accept for now. `quantum-tunnel forward` logs it. Before, a server out of file descriptors said nothing.
 
 ### Fixed

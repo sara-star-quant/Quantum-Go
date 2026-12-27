@@ -1,6 +1,6 @@
 // Package protocol defines the wire protocol for the CH-KEM tunnel.
 //
-// Protocol Version: 6.2
+// Protocol Version: 6.3
 //
 // The protocol provides:
 //   - Authenticated key exchange using CH-KEM
@@ -26,8 +26,9 @@ type Version struct {
 // suite-dependent sizes. Earlier majors are pre-release. IsCompatible is major-only,
 // so a 5.x and a 6.0 peer reject a mismatch cleanly at the handshake. Minor 1 adds the
 // authenticated close record on the stream transport. Minor 2 binds the record type into the
-// stream rekey record. Peers on an earlier minor still interoperate without the later additions.
-var Current = Version{Major: 6, Minor: 2}
+// stream rekey record. Minor 3 adds the sealed PING and PONG frames on the datagram transport.
+// Peers on an earlier minor still interoperate without the later additions.
+var Current = Version{Major: 6, Minor: 3}
 
 // Bytes returns the version as a 2-byte value.
 func (v Version) Bytes() []byte {

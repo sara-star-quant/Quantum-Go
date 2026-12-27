@@ -21,7 +21,7 @@ func dgramPair(t *testing.T, seed uint64, drop, dup, reorder float64) (client, s
 }
 
 // dgramPairOn is dgramPair with a chance to arm the pipe before the handshake starts.
-func dgramPairOn(t *testing.T, arm func(a, b *memPacketConn), seed uint64, drop, dup, reorder float64) (client, server *DatagramConn, epA, epB *DatagramEndpoint) {
+func dgramPairOn(t *testing.T, arm func(a, b *memPacketConn), seed uint64, drop, dup, reorder float64, tune ...func(*DatagramEndpoint)) (client, server *DatagramConn, epA, epB *DatagramEndpoint) {
 	t.Helper()
 	connA, connB := memPipe(seed, drop, dup, reorder)
 	arm(connA, connB)
@@ -31,6 +31,9 @@ func dgramPairOn(t *testing.T, arm func(a, b *memPacketConn), seed uint64, drop,
 		ep.rtoInitial = 5 * time.Millisecond
 		ep.rtoMax = 50 * time.Millisecond
 		ep.maxRetries = 40 // ~2s of headroom for slow CI runners
+		for _, f := range tune {
+			f(ep) // before Serve, which starts the reaper
+		}
 	}
 	go epA.Serve()
 	go epB.Serve()
