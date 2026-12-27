@@ -1,6 +1,7 @@
 package tunnel
 
 import (
+	"errors"
 	"net"
 	"syscall"
 	"testing"
@@ -54,3 +55,46 @@ func TestListenerOutlivesATemporaryAcceptError(t *testing.T) {
 		t.Fatal("no connection accepted")
 	}
 }
+
+type retryRecorder struct {
+	countingObserver
+	retries chan error
+}
+
+func (r *retryRecorder) OnAcceptRetry(err error) { r.retries <- err }
+
+// A server that stops taking connections for want of a descriptor has to say so, once.
+func TestListenerReportsAShortageOnce(t *testing.T) {
+	inner, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := &retryRecorder{retries: make(chan error, 8)}
+	cfg := DefaultTransportConfig()
+	cfg.AllowUnauthenticated = true
+	cfg.RateLimitObserver = rec
+	l := &Listener{listener: &flakyListener{Listener: inner, failures: 3}}
+	l.SetConfig(cfg)
+	defer func() { _ = l.Close() }()
+	go func() {
+		if c, err := DialInsecure("tcp", inner.Addr().String()); err == nil {
+			_ = c.Close()
+		}
+	}()
+	conn, err := l.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = conn.Close()
+	if n := len(rec.retries); n != 1 {
+		t.Fatalf("OnAcceptRetry ran %d times for one shortage", n)
+	}
+	if err := <-rec.retries; !errors.Is(err, syscall.EMFILE) {
+		t.Fatalf("OnAcceptRetry got %v", err)
+	}
+}
+
+type countingObserver struct{}
+
+func (countingObserver) OnConnectionRateLimit(string) {}
+func (countingObserver) OnHandshakeRateLimit(string)  {}

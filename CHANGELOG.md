@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased][]
 
+### Added
+
+- `AcceptRetryObserver` reports when a stream listener cannot accept for now. `quantum-tunnel forward` logs it. Before, a server out of file descriptors said nothing.
+
 ### Fixed
 
 - A failed rekey on a stream tunnel closes the socket, so a waiting `Receive` returns `ErrTruncated`. Before, it could wait for as long as the peer stayed quiet.

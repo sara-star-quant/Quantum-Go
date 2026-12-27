@@ -1423,6 +1423,9 @@ func (l *Listener) acceptLoop() {
 			// A shortage such as no free descriptor passes, so wait and go on, as net/http does.
 			var ne net.Error
 			if errors.As(err, &ne) && ne.Temporary() { //nolint:staticcheck // no replacement says which accept errors pass
+				if o, ok := l.config.RateLimitObserver.(AcceptRetryObserver); ok && delay == 0 {
+					o.OnAcceptRetry(err)
+				}
 				delay = min(max(2*delay, 5*time.Millisecond), time.Second)
 				select {
 				case <-time.After(delay):

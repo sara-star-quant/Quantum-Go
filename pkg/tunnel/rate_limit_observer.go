@@ -17,6 +17,16 @@ type HandshakeLoadObserver interface {
 	OnHandshakeShed(remoteIP string)
 }
 
+// AcceptRetryObserver is an optional extension of RateLimitObserver. When the observer set in
+// TransportConfig.RateLimitObserver also implements it, the stream Listener reports that it
+// could not accept for now (for want of a file descriptor, say) before it tries again. A
+// decorator that wraps an observer must forward this method too.
+type AcceptRetryObserver interface {
+	// OnAcceptRetry runs when a run of such errors begins. At a descriptor limit runs can
+	// follow each other closely, so throttle any logging. It must not block.
+	OnAcceptRetry(err error)
+}
+
 // RateLimitObserver receives notifications when rate limits are hit.
 type RateLimitObserver interface {
 	// OnConnectionRateLimit is called when a connection is rejected due to per-IP limits.

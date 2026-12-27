@@ -64,6 +64,25 @@ func isAcceptFailure(err error) bool {
 	return errors.As(err, &op) && op.Op == "accept"
 }
 
+var _ tunnel.AcceptRetryObserver = acceptLogger{}
+
+// acceptLogger adds the one listener event the metrics observer does not report.
+type acceptLogger struct {
+	*metrics.RateLimitObserver
+	logf     func(string, ...any)
+	throttle *logThrottle // the listener calls from one goroutine
+}
+
+// OnAcceptRetry says that new connections wait, which nothing else would show.
+func (a acceptLogger) OnAcceptRetry(err error) {
+	if time.Since(a.throttle.last) < time.Second {
+		a.throttle.suppressed++
+		return
+	}
+	a.logf("accept: %v; retrying (%d more since the last such line)", err, a.throttle.suppressed)
+	a.throttle.last, a.throttle.suppressed = time.Now(), 0
+}
+
 // refusalLog logs failed handshakes at most once a second and counts the rest, so a flood
 // the rate limits are absorbing does not become a flood of log lines. A peer that left is
 // throttled apart from a refusal, so a burst of probes cannot swallow a wrong key.
@@ -240,7 +259,11 @@ func startForwardServer(addr, upstream string, cfg tunnel.TransportConfig, lim f
 	}
 	// The observer counts handshake load and rate-limit hits for the metrics endpoint. Its own
 	// log lines go nowhere: the refusal log below already reports them, throttled.
-	cfg.RateLimitObserver = metrics.NewRateLimitObserver(f.ops.collector, metrics.NewLogger(metrics.WithOutput(io.Discard)))
+	cfg.RateLimitObserver = acceptLogger{
+		RateLimitObserver: metrics.NewRateLimitObserver(f.ops.collector, metrics.NewLogger(metrics.WithOutput(io.Discard))),
+		logf:              logf,
+		throttle:          &logThrottle{},
+	}
 	ln.SetConfig(cfg)
 	sem := make(chan struct{}, lim.maxConns)
 	f.ops.ready.Store(true)
@@ -254,7 +277,7 @@ func startForwardServer(addr, upstream string, cfg tunnel.TransportConfig, lim f
 				if f.closed.Load() {
 					return
 				}
-				// A failure of the socket itself (out of descriptors, closed underneath us) is an
+				// A failure of the socket itself (closed underneath us, say) is an
 				// accept error from the net package. A failed handshake is not, even when two in
 				// a row carry the same error, so a stranger that hangs up cannot stop the loop.
 				if isAcceptFailure(err) {
