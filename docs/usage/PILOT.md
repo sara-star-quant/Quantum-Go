@@ -30,7 +30,7 @@ The attestation names the release workflow and the tag. On Windows the archive i
 Make a key and copy it to both hosts over a channel you trust:
 
 ```sh
-openssl rand -hex 32 > psk.hex && chmod 600 psk.hex
+quantum-tunnel keygen --psk psk.hex
 ```
 
 On the server host, next to the service (here on port 8080):

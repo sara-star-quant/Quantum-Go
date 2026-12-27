@@ -766,14 +766,14 @@ func reloadKeys(f *forwarder, server bool, a forwardAuth, logf func(string, ...a
 func decodePSK(s string) ([]byte, error) {
 	s = strings.TrimSpace(s)
 	if len(s) != pskHexLen {
-		return nil, fmt.Errorf("a PSK is %d hex characters (32 bytes), got %d; generate one with: openssl rand -hex 32", pskHexLen, len(s))
+		return nil, fmt.Errorf("a PSK is %d hex characters (32 bytes), got %d; generate one with: quantum-tunnel keygen --psk psk.hex", pskHexLen, len(s))
 	}
 	key, err := hex.DecodeString(s)
 	if err != nil {
 		return nil, fmt.Errorf("a PSK must be hex: %w", err)
 	}
 	if bytes.Count(key, key[:1]) == len(key) {
-		return nil, errors.New("a PSK of one repeated byte looks like a placeholder; generate one with: openssl rand -hex 32")
+		return nil, errors.New("a PSK of one repeated byte looks like a placeholder; generate one with: quantum-tunnel keygen --psk psk.hex")
 	}
 	return key, nil
 }
@@ -891,7 +891,7 @@ OPTIONS:`)
 		fs.PrintDefaults()
 		fmt.Println(`
 EXAMPLES:
-    # A shared PSK (generate with: openssl rand -hex 32 > psk.hex && chmod 600 psk.hex)
+    # A shared PSK (generate with: quantum-tunnel keygen --psk psk.hex)
     quantum-tunnel forward --serve :9000 --upstream 127.0.0.1:5432 --psk-file psk.hex
     quantum-tunnel forward --listen 127.0.0.1:5432 --connect db.example.com:9000 --psk-file psk.hex
 

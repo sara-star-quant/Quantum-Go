@@ -22,7 +22,7 @@ Where it does not help: services already on TLS 1.3 with hybrid post-quantum key
 1. Make a pre-shared key and copy it to both hosts over a channel you trust:
 
    ```sh
-   openssl rand -hex 32 > psk.hex && chmod 600 psk.hex
+   quantum-tunnel keygen --psk psk.hex
    ```
 
 2. On the server host, next to the service (here an HTTP service on port 8080):

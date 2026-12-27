@@ -1,8 +1,10 @@
 package main
 
 import (
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"flag"
 	"fmt"
 	"io"
@@ -21,6 +23,7 @@ func keygenCommand() {
 	force := fs.Bool("force", false, "Overwrite output files if they already exist")
 	pubFrom := fs.String("pub-from", "", "Re-derive the public pin from an existing secret key file (no new key)")
 	suite := fs.String("suite", "chkem-v1", "KEM suite for a new identity: chkem-v1 or x-wing")
+	psk := fs.String("psk", "", "Write a new pre-shared key for forward mode to this file instead of an identity")
 
 	fs.Usage = func() {
 		fmt.Println(`USAGE: quantum-tunnel keygen [options]
@@ -57,13 +60,20 @@ EXAMPLES:
     # Generate an X-Wing identity
     quantum-tunnel keygen --suite x-wing --out edge
 
+    # Make a pre-shared key for forward --psk-file (mode 0600)
+    quantum-tunnel keygen --psk psk.hex
+
     # Recover the public pin from an existing secret key
     quantum-tunnel keygen --pub-from server.key --out server`)
 	}
 
 	_ = fs.Parse(os.Args[2:])
 
-	if err := runKeygen(*out, *force, *pubFrom, *suite, os.Stdout); err != nil {
+	run := func() error { return runKeygen(*out, *force, *pubFrom, *suite, os.Stdout) }
+	if *psk != "" {
+		run = func() error { return runKeygenPSK(*psk, *force, os.Stdout) }
+	}
+	if err := run(); err != nil {
 		fmt.Fprintf(os.Stderr, "keygen: %v\n", err)
 		os.Exit(1)
 	}
@@ -138,6 +148,23 @@ func runKeygen(out string, force bool, pubFrom, suiteName string, w io.Writer) e
 	p("  Secret seed:  %s  (keep private, mode 0600)\n", keyPath)
 	p("  Public pin:   %s  (distribute to clients)\n", pubPath)
 	p("  Fingerprint:  %s  (verify out-of-band)\n", fingerprint(pin))
+	return nil
+}
+
+// runKeygenPSK writes 32 random bytes as hex, the form --psk-file reads. The key is
+// never printed.
+func runKeygenPSK(path string, force bool, w io.Writer) error {
+	key := make([]byte, 32)
+	defer zeroize(key)
+	if _, err := rand.Read(key); err != nil {
+		return err
+	}
+	line := hex.AppendEncode(nil, key)
+	defer zeroize(line)
+	if err := writeFile(path, append(line, '\n'), 0o600, force); err != nil {
+		return err
+	}
+	_, _ = fmt.Fprintf(w, "Wrote a pre-shared key to %s (mode 0600). Copy it to the other host over a channel you trust.\n", path)
 	return nil
 }
 

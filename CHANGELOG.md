@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `pkg/netconn` gives a stream tunnel the `net.Conn` and `net.Listener` interfaces, so `net/http`, database drivers and other stream code run over it unchanged.
 - `Listener.Err` reports why a listener can accept no more. `Transport.SetWriteDeadline` sets the socket's write deadline.
 - `Close` on a stream tunnel skips the close notice after a failed write, so it no longer waits on a peer that stopped reading.
+- `quantum-tunnel keygen --psk FILE` writes a pre-shared key for forward mode, so setup needs no `openssl`.
 
 ### Fixed
 
