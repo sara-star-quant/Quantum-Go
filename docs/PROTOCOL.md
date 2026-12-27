@@ -2,7 +2,7 @@
 
 **Status:** Interop profile, descriptive of the current implementation.
 **Wire protocol version:** 6.3
-**Describes:** release v0.0.46 and the unreleased 6.3 datagram frames
+**Describes:** release v0.0.47
 **Last updated:** 2026-12-27
 
 This document specifies the Quantum-Go tunnel handshake and KEM negotiation on the wire, so that an

@@ -7,7 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased][]
 
-**Upgrade:** wire protocol 6.3 is compatible with 6.x peers. Between 6.3 peers a datagram session now closes when its peer stops answering, so a long-running sender must handle `ErrTunnelClosed` and dial again.
+## [0.0.47][] - 2026-12-27
+
+**Theme:** Datagram sessions now notice a peer that has gone. `pkg/netconn` also runs `net/http` and other stream code over a tunnel. Check the upgrade notes if a program sends datagrams for a long time or a server builds its key settings at run time. Wire protocol is 6.3 and works with every 6.x peer.
+
+### Upgrade notes
+
+- Between 6.3 peers a datagram session now closes when its peer stops answering, so a long-running sender must handle `ErrTunnelClosed` and dial again.
+- A stream listener with an unusable PSK or static key setting now returns that error from the first `Accept` and stops. Fix the setting and listen again.
 
 ### Added
 
@@ -1003,7 +1010,8 @@ Benchmark results (Apple Silicon M1 Pro, Go 1.26):
 - Basic tunnel API
 - Unit tests for crypto primitives
 
-[Unreleased]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.46...HEAD
+[Unreleased]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.47...HEAD
+[0.0.47]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.46...v0.0.47
 [0.0.46]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.45...v0.0.46
 [0.0.45]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.44...v0.0.45
 [0.0.44]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.43...v0.0.44
