@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A stream listener keeps accepting after a temporary error such as running out of file descriptors. Before, one such error stopped it for good.
 - A datagram handshake completes when copies of a Hello name more sender indices than it records. Before, one end could be keyed and the other never.
 - Each end of a datagram session sends its connection index inside the encrypted Finished message. Between peers that both do, altered or copied handshake headers no longer redirect one direction of the session. Older 6.2 peers interoperate and keep the old rule. Wire protocol stays 6.2.
 - The forward server resets the upstream connection from the moment it dials it, so an early cut does not reach the upstream as an empty request.

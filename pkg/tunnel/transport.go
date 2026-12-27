@@ -1430,13 +1430,25 @@ func (l *Listener) loadObserver() HandshakeLoadObserver {
 
 // acceptLoop accepts raw connections and hands each to its own handshake goroutine.
 func (l *Listener) acceptLoop() {
+	var delay time.Duration
 	for {
 		conn, err := l.listener.Accept()
 		if err != nil {
+			// A shortage such as no free descriptor passes, so wait and go on, as net/http does.
+			var ne net.Error
+			if errors.As(err, &ne) && ne.Temporary() { //nolint:staticcheck // no replacement says which accept errors pass
+				delay = min(max(2*delay, 5*time.Millisecond), time.Second)
+				select {
+				case <-time.After(delay):
+				case <-l.closing:
+				}
+				continue
+			}
 			l.acceptErr = err
 			close(l.stopped)
 			return
 		}
+		delay = 0
 		select {
 		case l.pending <- struct{}{}:
 			if load := l.loadObserver(); load != nil {
