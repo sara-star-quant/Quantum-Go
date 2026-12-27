@@ -109,3 +109,16 @@ func TestFailedRekeyWakesABlockedReceive(t *testing.T) {
 		t.Fatalf("Receive = %v, want ErrTruncated", err)
 	}
 }
+
+// Older peers seal no close record, yet a failed rekey is still not a clean end for them.
+func TestFailedRekeyWithA60PeerReadsAsTruncated(t *testing.T) {
+	ct, _, cfc, _, ci, _ := rekeyPair(t)
+	ci.Version.Minor = 0
+	cfc.set(func(c *faultConn) { c.writeErr = errors.New("write failed") })
+	if err := ct.SendRekey(); err == nil {
+		t.Fatal("SendRekey must report the failed write")
+	}
+	if _, err := receiveResult(t, ct); !errors.Is(err, qerrors.ErrTruncated) {
+		t.Fatalf("Receive = %v, want ErrTruncated", err)
+	}
+}

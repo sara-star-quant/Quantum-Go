@@ -45,3 +45,14 @@ func TestKeygenPSK(t *testing.T) {
 }
 
 func encodedPSK(k []byte) string { return hex.EncodeToString(k) }
+
+func TestKeygenPSKRefusesIdentityFlags(t *testing.T) {
+	for _, set := range []string{"out", "suite", "pub-from"} {
+		if err := checkPSKFlags([]string{"psk", set}); err == nil {
+			t.Errorf("--psk took --%s and ignored it", set)
+		}
+	}
+	if err := checkPSKFlags([]string{"psk", "force"}); err != nil {
+		t.Error(err)
+	}
+}

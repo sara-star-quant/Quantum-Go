@@ -68,6 +68,14 @@ EXAMPLES:
 	}
 
 	_ = fs.Parse(os.Args[2:])
+	if *psk != "" {
+		var set []string
+		fs.Visit(func(f *flag.Flag) { set = append(set, f.Name) })
+		if err := checkPSKFlags(set); err != nil {
+			fmt.Fprintf(os.Stderr, "keygen: %v\n", err)
+			os.Exit(1)
+		}
+	}
 
 	run := func() error { return runKeygen(*out, *force, *pubFrom, *suite, os.Stdout) }
 	if *psk != "" {
@@ -148,6 +156,16 @@ func runKeygen(out string, force bool, pubFrom, suiteName string, w io.Writer) e
 	p("  Secret seed:  %s  (keep private, mode 0600)\n", keyPath)
 	p("  Public pin:   %s  (distribute to clients)\n", pubPath)
 	p("  Fingerprint:  %s  (verify out-of-band)\n", fingerprint(pin))
+	return nil
+}
+
+// checkPSKFlags refuses the identity flags beside --psk, which would ignore them.
+func checkPSKFlags(set []string) error {
+	for _, name := range set {
+		if name != "psk" && name != "force" {
+			return fmt.Errorf("--psk does not take --%s", name)
+		}
+	}
 	return nil
 }
 

@@ -1021,9 +1021,7 @@ func (t *Transport) SendRekey() error {
 // cannot be resumed. Leaving the session marked as rekeying forever would make every later
 // SendRekey fail and the responder ignore later requests; closing it fails the same way for both.
 func (t *Transport) failRekey() {
-	if t.peerSealsClose() {
-		_ = t.truncated() // the peer closed nothing, so this must not read as a clean end
-	}
+	_ = t.truncated() // the peer closed nothing, so this must not read as a clean end
 	t.session.Close()
 	t.markClosed()
 	_ = t.conn.Close() // wakes a blocked receive, which the peer may never do
@@ -1420,6 +1418,10 @@ func (l *Listener) startAcceptLoop() {
 		l.startErr = err
 		return
 	}
+	if err := l.checkKeys(); err != nil {
+		l.startErr = err
+		return
+	}
 	go l.acceptLoop()
 }
 
@@ -1611,15 +1613,20 @@ func (l *Listener) checkIPRateLimit(conn net.Conn, remoteIP string) (net.Conn, e
 	}, nil
 }
 
-// createSession creates a new responder session with observer.
-func (l *Listener) createSession() (*Session, error) {
+// checkKeys reports a configuration under which no handshake can succeed.
+func (l *Listener) checkKeys() error {
 	if l.config.RequireStaticAuth && l.config.StaticKeyPair == nil {
-		return nil, qerrors.ErrStaticAuthMisconfigured
+		return qerrors.ErrStaticAuthMisconfigured
 	}
 	if err := validatePSK(l.config.PSK, l.config.PSKIdentity); err != nil {
-		return nil, err
+		return err
 	}
-	if err := validateRequirePSK(l.config.RequirePSK, l.config.PSK, l.config.PSKLookup); err != nil {
+	return validateRequirePSK(l.config.RequirePSK, l.config.PSK, l.config.PSKLookup)
+}
+
+// createSession creates a new responder session with observer.
+func (l *Listener) createSession() (*Session, error) {
+	if err := l.checkKeys(); err != nil {
 		return nil, err
 	}
 	session, err := NewSession(RoleResponder)

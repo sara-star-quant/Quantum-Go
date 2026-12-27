@@ -55,3 +55,35 @@ func TestListenerErrDoesNotStartTheListener(t *testing.T) {
 	}
 	_ = conn.Close()
 }
+
+// A server whose configuration can never complete a handshake must say so, not refuse
+// every client one by one while Err stays nil.
+func TestListenerStopsOnAnUnusableConfig(t *testing.T) {
+	for name, spoil := range map[string]func(*TransportConfig){
+		"short PSK":           func(c *TransportConfig) { c.PSK, c.PSKIdentity = []byte("short"), []byte("x") },
+		"static auth, no key": func(c *TransportConfig) { c.RequireStaticAuth, c.AllowUnauthenticated = true, true },
+		"require PSK, no PSK": func(c *TransportConfig) { c.RequirePSK, c.AllowUnauthenticated = true, true },
+	} {
+		l, err := Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		cfg := DefaultTransportConfig()
+		spoil(&cfg)
+		l.SetConfig(cfg)
+		done := make(chan error, 1)
+		go func() {
+			_, err := l.Accept()
+			done <- err
+		}()
+		select {
+		case err := <-done:
+			if err == nil || l.Err() == nil {
+				t.Errorf("%s: Accept = %v, Err = %v", name, err, l.Err())
+			}
+		case <-time.After(2 * time.Second):
+			t.Errorf("%s: Accept waits for a client it can only refuse", name)
+		}
+		_ = l.Close()
+	}
+}
