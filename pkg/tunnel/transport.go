@@ -72,7 +72,8 @@ type Transport struct {
 	linger       time.Duration // overrides closeLinger in tests
 
 	// Mutex for write operations
-	writeMu sync.Mutex
+	writeMu     sync.Mutex
+	writeBroken bool // a write failed, guarded by writeMu
 
 	// Close state. closed means no more traffic: it is set by Close and when the peer sends
 	// close_notify. released means Close has run its cleanup (session keys zeroized, socket
@@ -439,6 +440,7 @@ func (t *Transport) sealAndWriteBatch(payloads [][]byte) error {
 		_, err := t.batchSend.WriteTo(t.conn)
 		t.batchSend = nil
 		if err != nil {
+			t.writeBroken = true
 			return err
 		}
 	}
@@ -501,6 +503,9 @@ func (t *Transport) writeLocked(msg []byte) error {
 	}
 
 	_, err := t.conn.Write(msg)
+	if err != nil {
+		t.writeBroken = true // part of a record may be on the wire
+	}
 	return err
 }
 
@@ -817,9 +822,11 @@ func (t *Transport) Close() error {
 		_ = t.conn.SetWriteDeadline(end)
 		t.writeMu.Lock()
 		_ = t.conn.SetWriteDeadline(end)
-		t.writeCloseNotice()
-		// Half-close under the lock, so nothing follows the notice.
-		halfClosed = t.recordMayArrive(linger) && lingering.Load() < maxLingering && closeWrite(t.conn)
+		if !t.writeBroken { // a notice after half a record would only stall on the same peer
+			t.writeCloseNotice()
+			// Half-close under the lock, so nothing follows the notice.
+			halfClosed = t.recordMayArrive(linger) && lingering.Load() < maxLingering && closeWrite(t.conn)
+		}
 		t.writeMu.Unlock()
 	}
 
@@ -1131,6 +1138,12 @@ func (t *Transport) SetReadTimeout(d time.Duration) {
 	t.readTimeout = d
 }
 
+// SetWriteDeadline sets the socket's write deadline. A write timeout, unless zero,
+// replaces it on the next write.
+func (t *Transport) SetWriteDeadline(deadline time.Time) error {
+	return t.conn.SetWriteDeadline(deadline)
+}
+
 // SetWriteTimeout sets the write timeout.
 func (t *Transport) SetWriteTimeout(d time.Duration) {
 	t.writeTimeout = d
@@ -1325,6 +1338,7 @@ type Listener struct {
 	sourceLimiter    *sourceLimiter
 
 	startOnce sync.Once
+	started   atomic.Bool
 	results   chan acceptResult
 	stopped   chan struct{} // closed when the underlying listener stops accepting
 	closing   chan struct{} // closed by Close
@@ -1387,6 +1401,7 @@ func (l *Listener) Accept() (*Tunnel, error) {
 // startAcceptLoop prepares the listener's state and, unless its configuration is unusable, starts
 // accepting. A bad allowlist is recorded in startErr and returned by Accept, and Close still works.
 func (l *Listener) startAcceptLoop() {
+	defer l.started.Store(true) // publishes what Err reads
 	l.results = make(chan acceptResult, 64)
 	l.stopped = make(chan struct{})
 	l.closing = make(chan struct{})
@@ -1670,6 +1685,23 @@ func newRateLimitError(desc string) error {
 		code:  protocol.AlertCodeInternalError,
 		desc:  desc,
 	})
+}
+
+// Err reports why the listener can accept no more, or nil. It is nil before the first
+// Accept. An error from Accept while Err is nil concerns that one connection.
+func (l *Listener) Err() error {
+	if !l.started.Load() {
+		return nil
+	}
+	if l.startErr != nil {
+		return l.startErr
+	}
+	select {
+	case <-l.stopped:
+		return l.acceptErr
+	default:
+		return nil
+	}
 }
 
 // Close closes the listener.

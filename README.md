@@ -90,6 +90,16 @@ _ = c.Send([]byte("hello"))
 
 Authentication is required: a PSK, a pinned or static server key, or `AllowUnauthenticated = true` (`DialInsecure` and `ListenInsecure` for tests and demos). Without one, `Dial` and `Accept` return `ErrAuthenticationRequired`.
 
+`net/http`, database drivers and other `net.Conn` code run over the tunnel unchanged through `pkg/netconn`:
+
+```go
+ln, _ := netconn.Listen("tcp", ":8443", cfg)
+go http.Serve(ln, handler)
+
+client := &http.Client{Transport: &http.Transport{DialContext: netconn.Dialer(cfg)}}
+resp, _ := client.Get("http://server:8443/") // http: the tunnel encrypts
+```
+
 Datagram (UDP), with batching and Linux UDP offload:
 
 ```go
