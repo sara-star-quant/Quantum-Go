@@ -465,13 +465,6 @@ func (r *connRegistry) remove(index uint32) {
 	delete(r.byIndex, index)
 }
 
-// count returns the number of registered sessions (test/metrics helper).
-func (r *connRegistry) count() int {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return len(r.byIndex)
-}
-
 // idleSince returns established sessions whose last datagram activity predates
 // cutoffNanos. It only snapshots under the lock; the caller tears the victims down
 // afterwards (teardown re-acquires the lock, so holding it here would deadlock).
@@ -485,15 +478,6 @@ func (r *connRegistry) idleSince(cutoffNanos int64) []*datagramSession {
 		}
 	}
 	return idle
-}
-
-// tryAddHalfOpen increments the half-open count for source and returns false if
-// the global half-open ceiling is already reached (the caller must then drop the
-// new handshake attempt). Pair every successful call with releaseHalfOpen.
-func (r *connRegistry) tryAddHalfOpen(source string) bool {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.addHalfOpenLocked(source)
 }
 
 // addHalfOpenLocked admits one half-open session, or returns false if the global
@@ -554,24 +538,6 @@ func (r *connRegistry) dropAddrCount(source string) {
 	}
 }
 
-// releaseHalfOpen decrements the half-open count for source (on establishment or
-// teardown of a half-open session). It never goes negative.
-func (r *connRegistry) releaseHalfOpen(source string) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	n := r.halfOpen[source]
-	if n == 0 {
-		return
-	}
-	if n > 1 {
-		r.halfOpen[source] = n - 1
-	} else {
-		delete(r.halfOpen, source)
-	}
-	r.halfOpenTotal--
-	r.dropAddrCount(source)
-}
-
 // halfOpenLoad returns the global half-open count, one of the endpoint's
 // cookie-pressure signals.
 func (r *connRegistry) halfOpenLoad() int {
@@ -628,15 +594,6 @@ func (r *connRegistry) reserveSource(source string, build func() *datagramSessio
 	return fresh, true
 }
 
-// addSource registers an in-progress responder handshake under its source. The
-// production bootstrap path installs the session atomically via reserveSource; this
-// remains as a direct primitive for tests that set up registry state.
-func (r *connRegistry) addSource(source string, s *datagramSession) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.bySource[source] = s
-}
-
 // sourceOwner reports whether ds is still the in-progress responder for source.
 func (r *connRegistry) sourceOwner(source string, ds *datagramSession) bool {
 	r.mu.Lock()
@@ -655,15 +612,22 @@ func (r *connRegistry) releaseSource(source string, ds *datagramSession) {
 		return
 	}
 	delete(r.bySource, source)
-	if n := r.halfOpen[source]; n > 1 {
-		r.halfOpen[source] = n - 1
-		r.halfOpenTotal--
-		r.dropAddrCount(source)
-	} else if n == 1 {
-		delete(r.halfOpen, source)
-		r.halfOpenTotal--
-		r.dropAddrCount(source)
+	r.releaseHalfOpenLocked(source)
+}
+
+// releaseHalfOpenLocked gives back source's half-open slot, if it holds one. The caller holds mu.
+func (r *connRegistry) releaseHalfOpenLocked(source string) {
+	n := r.halfOpen[source]
+	if n == 0 {
+		return
 	}
+	if n > 1 {
+		r.halfOpen[source] = n - 1
+	} else {
+		delete(r.halfOpen, source)
+	}
+	r.halfOpenTotal--
+	r.dropAddrCount(source)
 }
 
 // DatagramEndpoint is a connectionless UDP transport over a single PacketConn.

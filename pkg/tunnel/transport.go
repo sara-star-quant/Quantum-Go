@@ -711,11 +711,6 @@ func (t *Transport) markClosed() {
 	t.closedMu.Unlock()
 }
 
-// handleData processes an encrypted data message.
-func (t *Transport) handleData(msg []byte) ([]byte, error) {
-	return t.handleDataTo(nil, msg)
-}
-
 // handleDataTo is handleData appending the plaintext to dst.
 func (t *Transport) handleDataTo(dst, msg []byte) ([]byte, error) {
 	// Decode data message
@@ -783,19 +778,6 @@ func (t *Transport) encodePong() []byte {
 	buf[0] = byte(protocol.MessageTypePong)
 	binary.BigEndian.PutUint32(buf[1:], 0)
 	return buf
-}
-
-// sendAlert sends an alert message to the peer.
-func (t *Transport) sendAlert(level protocol.AlertLevel, code protocol.AlertCode, desc string) error {
-	msg := t.codec.EncodeAlert(level, code, desc)
-
-	t.writeMu.Lock()
-	defer t.writeMu.Unlock()
-
-	// Use a short timeout for alerts
-	_ = t.conn.SetWriteDeadline(time.Now().Add(5 * time.Second))
-	_, err := t.conn.Write(msg)
-	return err
 }
 
 // closeLinger bounds how long a closed transport keeps its socket for a record still due, and

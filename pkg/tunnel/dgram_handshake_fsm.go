@@ -238,6 +238,3 @@ func (d *dgramHandshake) commit(processed protocol.MessageType, out []hsMessage,
 
 // state reports the wrapped handshake's state.
 func (d *dgramHandshake) state() HandshakeState { return d.hs.State() }
-
-// isComplete reports whether the handshake completed successfully.
-func (d *dgramHandshake) isComplete() bool { return d.hs.IsComplete() }

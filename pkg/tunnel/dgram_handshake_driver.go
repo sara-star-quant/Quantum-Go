@@ -76,20 +76,6 @@ const finishedResends = 4
 // three times its own size, where the retransmit schedule alone would reflect nine flights.
 const unverifiedSendFactor = 3
 
-func initialRTO() time.Duration {
-	return time.Duration(constants.DatagramHandshakeInitialTimeoutMillis) * time.Millisecond
-}
-
-func maxRTO() time.Duration {
-	return time.Duration(constants.DatagramHandshakeMaxTimeoutMillis) * time.Millisecond
-}
-
-// newDgramDriver builds a driver for session with the default backoff. now may be
-// nil for the real clock.
-func newDgramDriver(session *Session, now func() time.Time) *dgramDriver {
-	return newDgramDriverWithRTO(session, now, initialRTO(), maxRTO())
-}
-
 // newDgramDriverWithRTO builds a driver with explicit backoff bounds (tests pass
 // short values for fast, deterministic runs; production uses the defaults).
 func newDgramDriverWithRTO(session *Session, now func() time.Time, rtoInitial, rtoMax time.Duration) *dgramDriver {
@@ -123,14 +109,6 @@ func (d *dgramDriver) start() ([]hsMessage, error) {
 	}
 	d.armRetransmit()
 	return msg, nil
-}
-
-// onInbound feeds one reassembled handshake message and returns the messages to
-// send in response (a freshly advanced flight, or a replayed cached flight). It
-// distinguishes advance from replay by whether the FSM state moved, so it knows
-// when to reset the backoff and when to charge the linger replay cap.
-func (d *dgramDriver) onInbound(typ protocol.MessageType, body []byte) []hsMessage {
-	return d.onInboundFrom(typ, body, false)
 }
 
 // onInboundFrom is onInbound for a message that may come from an address other than the

@@ -165,30 +165,7 @@ func buildAEADNonce(dst, prefix []byte, seq uint64) {
 // (the nonce is derived, not transmitted). The caller chooses seq via
 // nextDatagramSeq and builds the header (whose epoch must equal datagramSendEpoch).
 func (s *Session) DatagramSeal(aad []byte, seq uint64, plaintext []byte) ([]byte, error) {
-	s.mu.RLock()
-	cur := s.datagramCurLocked()
-	prefix := s.sendNoncePrefix
-	s.mu.RUnlock()
-	if cur == nil || cur.sendCipher == nil {
-		return nil, qerrors.ErrInvalidState
-	}
-	cipher := cur.sendCipher
-	// Hard cap on how many datagrams one epoch's key seals. The initiator starts a
-	// background rekey well before this (datagramRekeyHighWater), so reaching the
-	// cap means rekey could not complete; refuse rather than overrun the key's safe
-	// usage limit.
-	if seq >= cur.startSeq && seq-cur.startSeq >= constants.MaxPacketsBeforeRekey {
-		return nil, qerrors.ErrNonceExhausted
-	}
-
-	var nonce [constants.AESNonceSize]byte
-	buildAEADNonce(nonce[:], prefix, seq)
-	ct, err := cipher.SealWithNonce(nonce[:], plaintext, aad)
-	if err != nil {
-		return nil, err
-	}
-	s.lastActivityNanos.Store(coarseTimeNanos())
-	return ct, nil
+	return s.DatagramSealTo(nil, aad, seq, plaintext, nil)
 }
 
 // DatagramOpen decrypts ciphertext for the epoch named in the frame header,
@@ -197,23 +174,7 @@ func (s *Session) DatagramSeal(aad []byte, seq uint64, plaintext []byte) ([]byte
 // nonce from recvPrefix || seq. It is a pure crypto op: the caller performs the
 // replay-window check (see DatagramReplayWindow.Admissible/Check).
 func (s *Session) DatagramOpen(epoch uint8, seq uint64, ciphertext, aad []byte) ([]byte, error) {
-	s.mu.RLock()
-	cipher := s.datagramRecvCipherLocked(epoch)
-	prefix := s.recvNoncePrefix
-	s.mu.RUnlock()
-	if cipher == nil {
-		return nil, s.datagramNoCipherErr()
-	}
-
-	var nonce [constants.AESNonceSize]byte
-	buildAEADNonce(nonce[:], prefix, seq)
-	pt, err := cipher.OpenWithNonce(nonce[:], ciphertext, aad)
-	if err != nil {
-		s.noteDatagramAuthFailure(err)
-		return nil, err
-	}
-	s.lastActivityNanos.Store(coarseTimeNanos())
-	return pt, nil
+	return s.DatagramOpenTo(nil, epoch, seq, ciphertext, aad, nil)
 }
 
 // authFailureBudget is the number of failed authentications a key tolerates, by AEAD (RFC 9001

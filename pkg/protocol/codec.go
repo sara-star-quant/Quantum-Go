@@ -662,26 +662,7 @@ func (c *Codec) DecodeRekey(data []byte) (uint64, []byte, error) {
 
 // ReadMessage reads a complete message from the reader.
 func (c *Codec) ReadMessage(r io.Reader) ([]byte, error) {
-	header := make([]byte, HeaderSize)
-	if _, err := io.ReadFull(r, header); err != nil {
-		return nil, err
-	}
-
-	payloadLen := binary.BigEndian.Uint32(header[1:5])
-	if payloadLen > MaxMessageSize {
-		return nil, qerrors.ErrMessageTooLarge
-	}
-
-	msg := make([]byte, HeaderSize+payloadLen)
-	copy(msg, header)
-
-	if payloadLen > 0 {
-		if _, err := io.ReadFull(r, msg[HeaderSize:]); err != nil {
-			return nil, err
-		}
-	}
-
-	return msg, nil
+	return c.ReadMessageInto(r, nil)
 }
 
 // ReadMessageInto reads a complete message into buf, reusing it when it is large

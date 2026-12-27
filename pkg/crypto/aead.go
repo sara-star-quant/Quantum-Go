@@ -146,12 +146,7 @@ func (a *AEAD) Seal(plaintext, additionalData []byte) ([]byte, error) {
 //   - ciphertext: encrypted_data || auth_tag (nonce not included)
 //   - error: Non-nil if nonce size is wrong
 func (a *AEAD) SealWithNonce(nonce, plaintext, additionalData []byte) ([]byte, error) {
-	if len(nonce) != constants.AESNonceSize {
-		return nil, qerrors.ErrInvalidNonce
-	}
-
-	ciphertext := a.cipher.Seal(nil, nonce, plaintext, additionalData)
-	return ciphertext, nil
+	return a.SealWithNonceTo(nil, nonce, plaintext, additionalData)
 }
 
 // Open decrypts and verifies ciphertext.
@@ -195,20 +190,7 @@ func (a *AEAD) Open(ciphertext, additionalData []byte) ([]byte, error) {
 //   - plaintext: Decrypted data
 //   - error: Non-nil if authentication fails
 func (a *AEAD) OpenWithNonce(nonce, ciphertext, additionalData []byte) ([]byte, error) {
-	if len(nonce) != constants.AESNonceSize {
-		return nil, qerrors.ErrInvalidNonce
-	}
-
-	if len(ciphertext) < constants.AESTagSize {
-		return nil, qerrors.ErrCiphertextTooShort
-	}
-
-	plaintext, err := a.cipher.Open(nil, nonce, ciphertext, additionalData)
-	if err != nil {
-		return nil, qerrors.ErrAuthenticationFailed
-	}
-
-	return plaintext, nil
+	return a.OpenWithNonceTo(nil, nonce, ciphertext, additionalData)
 }
 
 // nextNonce generates the next nonce and increments the counter.

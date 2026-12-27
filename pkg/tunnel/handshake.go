@@ -1079,64 +1079,31 @@ func responderFinish(h *Handshake, rw io.ReadWriter) error {
 // leaves session keyed: it sends ClientHello, verifies the server flight, and sends
 // ClientFinished. The client can send application data once it returns.
 func InitiatorHandshake(session *Session, rw io.ReadWriter) error {
-	observer := session.observer
-	var done func(error)
-	if observer != nil {
-		_, done = observer.OnHandshakeStart(context.Background())
-	}
-
-	err := func() error {
-		h := NewHandshake(session)
-
-		// Exchange hellos (with an optional HelloRetryRequest) and process ServerHello.
-		if err := initiatorExchangeHellos(h, rw); err != nil {
-			return err
-		}
-
-		return initiatorFinish(h, rw)
-	}()
-
-	if observer != nil {
-		if err != nil {
-			if qerrors.Is(err, qerrors.ErrAuthenticationFailed) {
-				observer.OnAuthFailure()
-			}
-			if isProtocolError(err) {
-				observer.OnProtocolError(err)
-			}
-		}
-		if done != nil {
-			done(err)
-		}
-	}
-
-	if err != nil {
-		// A failed handshake leaves nothing to reuse. Mark the session closed and drop the keys it
-		// derived, so a failure after keying (the final write failing, say) cannot leave an
-		// established session behind an error.
-		session.Close()
-	}
-	return err
+	// Exchange hellos (with an optional HelloRetryRequest), then finish.
+	return runHandshake(session, rw, initiatorExchangeHellos, initiatorFinish)
 }
 
 // ResponderHandshake performs the complete handshake as responder.
 func ResponderHandshake(session *Session, rw io.ReadWriter) error {
+	// Receive ClientHello (with an optional HelloRetryRequest), send the
+	// ServerHello + ServerFinished flight, then verify ClientFinished.
+	return runHandshake(session, rw, responderExchangeHellos, responderFinish)
+}
+
+// runHandshake runs the two halves of one role's handshake, reports to the observer and
+// closes the session on failure.
+func runHandshake(session *Session, rw io.ReadWriter, exchange, finish func(*Handshake, io.ReadWriter) error) error {
 	observer := session.observer
 	var done func(error)
 	if observer != nil {
 		_, done = observer.OnHandshakeStart(context.Background())
 	}
 
-	err := func() error {
-		h := NewHandshake(session)
-
-		// Receive ClientHello (with an optional HelloRetryRequest), send the
-		// ServerHello + ServerFinished flight, then verify ClientFinished.
-		if err := responderExchangeHellos(h, rw); err != nil {
-			return err
-		}
-		return responderFinish(h, rw)
-	}()
+	h := NewHandshake(session)
+	err := exchange(h, rw)
+	if err == nil {
+		err = finish(h, rw)
+	}
 
 	if observer != nil {
 		if err != nil {
