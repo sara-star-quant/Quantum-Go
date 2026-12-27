@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net"
 	"testing"
+	"time"
 
 	qerrors "github.com/sara-star-quant/quantum-go/internal/errors"
 )
@@ -85,5 +86,26 @@ func TestUndecapsulatableRekeyResponseClosesTheInitiator(t *testing.T) {
 	}
 	if ci.State() != SessionStateClosed {
 		t.Fatalf("initiator state after a bad rekey response = %v, want Closed", ci.State())
+	}
+}
+
+// The peer may never send again, so a Receive already waiting has to be woken. What it
+// returns must not read as a clean end.
+func TestFailedRekeyWakesABlockedReceive(t *testing.T) {
+	ct, _, cfc, _, _, _ := rekeyPair(t)
+	ct.SetReadTimeout(0)
+	got := make(chan error, 1)
+	go func() {
+		_, err := ct.Receive()
+		got <- err
+	}()
+	time.Sleep(50 * time.Millisecond) // let Receive reach the socket; the test holds either way
+	cfc.set(func(c *faultConn) { c.writeErr = errors.New("write failed") })
+	if err := ct.SendRekey(); err == nil {
+		t.Fatal("SendRekey must report the failed write")
+	}
+	err := within(t, "the blocked Receive", func() error { return <-got })
+	if !errors.Is(err, qerrors.ErrTruncated) {
+		t.Fatalf("Receive = %v, want ErrTruncated", err)
 	}
 }

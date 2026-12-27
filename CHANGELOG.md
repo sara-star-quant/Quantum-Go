@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased][]
 
+### Fixed
+
+- A failed rekey on a stream tunnel closes the socket, so a waiting `Receive` returns `ErrTruncated`. Before, it could wait for as long as the peer stayed quiet.
+
 ## [0.0.46][] - 2026-12-27
 
 **Theme:** Security release for listeners and datagram tunnels. Upgrade any server that accepts stream tunnels: connections from a peer with no credentials could stop its listener until a restart. Wire protocol stays 6.2.

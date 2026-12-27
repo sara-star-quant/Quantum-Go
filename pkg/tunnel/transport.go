@@ -531,6 +531,9 @@ func (t *Transport) ReceiveInto(dst []byte) ([]byte, error) {
 
 		msg, msgType, err := t.readMessage()
 		if err != nil {
+			if cerr := t.checkClosed(); errors.Is(cerr, qerrors.ErrTruncated) {
+				return dst, cerr // a failed rekey closed the socket under this read
+			}
 			// The connection ended, between records or inside one, with no close record.
 			if t.peerSealsClose() && (errors.Is(err, qerrors.ErrTunnelClosed) || errors.Is(err, io.ErrUnexpectedEOF)) {
 				return dst, t.truncated()
@@ -1034,6 +1037,7 @@ func (t *Transport) failRekey() {
 	}
 	t.session.Close()
 	t.markClosed()
+	_ = t.conn.Close() // wakes a blocked receive, which the peer may never do
 }
 
 // sendRekeyResponse sends an encrypted rekey response (called by responder).
