@@ -656,7 +656,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Dependencies and toolchain**: `golang.org/x/crypto` 0.58.0, `golang.org/x/net` 0.62.0 and `golang.org/x/sys` 0.49.0, and the `go` directive is 1.26.9, which carries the standard library fixes for the advisories reported against 1.26.0. Workflow actions and container base images are pinned by digest and workflow tokens default to read-only.
 - **Documentation**: the README is a short front page; measured performance moves to `docs/PERFORMANCE.md`, scope to `docs/SCOPE.md`, and the liability text to `docs/compliance/COMPLIANCE_NOTICE.md`.
 
-## [0.0.16][] - 2026-06-20
+## 0.0.16 - 2026-06-20
 
 **Theme:** Assurance and verification. This release adds the evidence that turns a working library into an auditable one: a written wire-protocol specification, published cross-implementation conformance vectors, machine-checked formal security proofs, and an audit-readiness package. There is no wire or default-behavior change; the only new library API is seed-injected encapsulation for deterministic test vectors.
 
@@ -666,7 +666,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Machine-checked formal verification** (`docs/formal/`): ProVerif symbolic proofs of session-key secrecy, the hybrid "secure if either leg holds" guarantee, forward secrecy, and injective server authentication, with planted-flaw negative tests for non-vacuity and a path-filtered CI gate that never blocks ordinary commits.
 - **Audit-readiness package** (`docs/compliance/AUDIT_READINESS.md`): audit scope, a cryptographic inventory, a claims-to-evidence map, the supply-chain posture, known limitations, and one-command reproduction. Adds a `govulncheck` CI job (supply-chain scan, currently reporting no known vulnerabilities).
 
-## [0.0.15][] - 2026-06-20
+## 0.0.15 - 2026-06-20
 
 **Theme:** Crypto-agility and X-Wing. The hardcoded CH-KEM becomes a negotiated, pluggable KEM suite, and the standardized X-Wing KEM (ML-KEM-768 + X25519) lands as a second, interop-friendly suite. Peers negotiate the suite on the wire with a HelloRetryRequest fallback and a downgrade-safe synthetic-hash transcript, and the wire length-prefixes the now suite-sized KEM material (protocol 5.0). The default handshake stays on CH-KEM-v1 and is byte-identical, so the change is opt-in.
 
@@ -680,7 +680,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **KEM-suite negotiation on the wire (protocol 4.0, wire-incompatible)**: the ClientHello and ServerHello now carry the negotiated KEM suite id (the ClientHello also lists every suite the client supports). The server adopts the suite the client's key share uses and echoes it; the client rejects a mismatched echo, and the suite is bound into the handshake transcript, so a downgrade also fails the Finished MAC. Only `SuiteCHKEMv1` is registered, so behavior is unchanged, but the wire is now suite-aware. The added fields bump the protocol version to 4.0; `IsCompatible` is major-only, so a 3.x and a 4.0 peer reject each other at the handshake. HelloRetryRequest (for a server that lacks the client's suite) and variable-size suites (length-prefixed material) follow with X-Wing.
 - **License changed from MIT to Apache License 2.0.** Apache 2.0 adds an express patent grant and patent-retaliation clause, which matters in the patent-heavy post-quantum cryptography space, and is the standard for cryptographic and infrastructure libraries. Added a `NOTICE` file. The library stays permissive and commercial-friendly.
 
-## [0.0.14][] - 2026-06-19
+## 0.0.14 - 2026-06-19
 
 **Theme:** Stream security parity. Two stream/TCP hardening changes bring the stream path level with the datagram path: a session-bound derived AEAD nonce (no longer transmitted) and a 1024-entry replay window. The nonce change is wire-incompatible and moves the protocol version to 3.0.
 
@@ -688,7 +688,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Session-bound, non-transmitted stream AEAD nonce (wire-incompatible, protocol 3.0)**: the stream/TCP data record no longer carries the 12-byte AEAD nonce. Both peers derive a per-direction nonce prefix from the master secret (`crypto.DeriveStreamNoncePrefixes`) and build `nonce = prefix || seq`, exactly like the datagram path. The nonce is now bound to the session and to the sequence the AEAD already authenticates, so a receiver no longer trusts a wire-supplied nonce and two sessions can never share a nonce sequence (closes the "AEAD nonce prefix is zero" limitation). Records shrink by 12 bytes. Because the stream now seals with `SealWithNonce`, the AEAD's internal counter no longer tracks per-key usage, so the key-wear rekey trigger moves to `seq - sendEpochStartSeq` (mirroring the datagram). The wire format change bumps the protocol version to 3.0; `IsCompatible` is major-only, so a 2.x and a 3.0 peer reject each other at the handshake rather than corrupting data. The datagram path, session tickets, and the handshake are unaffected.
 - **Stream replay window widened from 64 to 1024 sequence numbers**: the stream `ReplayWindow` now reuses the same multi-word sliding bitmap as the datagram path, so it tolerates much deeper out-of-order delivery before dropping a packet as too old (at ~83,000 pps the old 64-packet window gave under 1 ms of reordering tolerance). The live receive path keeps the window across a rekey (the trial-decrypt cipher promotion does not reset it), so the rekey-boundary replay guard is unchanged. The check stays O(1) (~37 ns in-order at the new width, negligible against the per-record AEAD).
 
-## [0.0.13][] - 2026-06-19
+## 0.0.13 - 2026-06-19
 
 **Theme:** Mutual authentication. PSK-based mutual auth and a server-side require-auth switch complete the endpoint-authentication arc started in v0.0.12. The data plane and the default (unconfigured) handshake are unchanged; authenticated handshakes add bounded cost (static-key roughly one extra CH-KEM leg, PSK a single negligible KDF fold).
 
@@ -696,7 +696,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **PSK mutual authentication (`TransportConfig.PSK`/`PSKIdentity`, datagram `WithPSK`)**: both peers can share a 32-byte pre-shared key that folds into the master secret, so only holders of the same PSK derive matching handshake keys (mutual, unlike server-only static-key pinning). The client advertises an opaque identity label in a new optional `ClientHello` field so the server selects the matching key; a wrong, mismatched, or stripped PSK fails closed at the Finished MAC, and an unknown identity simply skips the fold (no identity oracle). The PSK leg composes with static-key pinning (both fold). Forward secrecy holds (the ephemeral leg stays mandatory). The wire field is additive and presence-flagged; the protocol version moves to 2.2 (major-compatible, so 2.0, 2.1, and 2.2 peers interoperate, folding only the auth legs they share). Unconfigured, the handshake is byte-for-byte unchanged.
 - **Server-side require-auth (`TransportConfig.RequireStaticAuth`, datagram `WithRequireStaticAuth`)**: a server that holds a static identity can now reject any client that does not authenticate it via static-key pinning, instead of admitting unpinned clients alongside pinned ones. On the stream path an unpinned client fails closed with `ErrStaticAuthRequired`; on the datagram path the responder drops the unauthenticated ClientHello and the dial fails at the retry ceiling. Requiring auth without a `StaticKeyPair` is a misconfiguration that fails closed with `ErrStaticAuthMisconfigured` (the stream listener at `Accept`, the datagram endpoint at construction). Default is unchanged: unpinned clients are still served.
 
-## [0.0.12][] - 2026-06-19
+## 0.0.12 - 2026-06-19
 
 **Theme:** Endpoint authentication. Opt-in static-key server pinning on both the stream and datagram paths, a `quantum-tunnel keygen` CLI to mint and distribute identities, role and protocol-version transcript binding, and CI security hardening.
 
@@ -712,7 +712,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Threat model**: the former `docs/compliance/RISK_ASSESSMENT.md` is reframed as `docs/technical/THREAT_MODEL.md`, an honest self-authored analysis (NIST SP 800-30 methodology), with the governance scaffolding that implied a team or audit process removed.
 - **CI security hardening**: gosec now fails CI on findings (dropped `-no-fail`); all current findings are triaged with justified `#nosec` annotations (bounded integer conversions, KAT nonce) and one replay cast rewritten to drop the conversion. Added a FIPS build/test job (`go test -tags fips -race ./...`) and a `go vet` step.
 
-## [0.0.11][] - 2026-06-01
+## 0.0.11 - 2026-06-01
 
 **Theme:** Connectionless UDP/datagram transport (reliable handshake, encrypted data plane, reliable rekey, anti-DoS, Linux receive scaling and offload) and datagram performance, plus two stream-path hardening fixes.
 
@@ -740,7 +740,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Real binary/`.text` module integrity (the KAT-vector check landed; full module integrity is future FIPS work).
 - CI security: drop the Gosec `-no-fail`, add a FIPS build/test job.
 
-## [0.0.10][] - 2026-05-30
+## 0.0.10 - 2026-05-30
 
 **Theme:** Data-plane rekey reliability and sustained high-throughput.
 
@@ -1041,14 +1041,7 @@ Benchmark results (Apple Silicon M1 Pro, Go 1.26):
 [0.0.20]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.19...v0.0.20
 [0.0.19]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.18...v0.0.19
 [0.0.18]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.17...v0.0.18
-[0.0.17]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.16...v0.0.17
-[0.0.16]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.15...v0.0.16
-[0.0.15]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.14...v0.0.15
-[0.0.14]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.13...v0.0.14
-[0.0.13]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.12...v0.0.13
-[0.0.12]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.11...v0.0.12
-[0.0.11]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.10...v0.0.11
-[0.0.10]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.9...v0.0.10
+[0.0.17]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.9...v0.0.17
 [0.0.9]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.8...v0.0.9
 [0.0.8]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.7...v0.0.8
 [0.0.7]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.6...v0.0.7
