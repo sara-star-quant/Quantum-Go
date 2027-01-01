@@ -76,14 +76,12 @@ func TestTransportAlerts(t *testing.T) {
 
 	// Test sending/receiving alert
 	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		err := client.sendAlert(protocol.AlertLevelFatal, protocol.AlertCodeHandshakeFailure, "test fatal error")
 		if err != nil {
 			t.Errorf("sendAlert failed: %v", err)
 		}
-	}()
+	})
 
 	_, err := server.Receive()
 	if err == nil {
@@ -406,7 +404,7 @@ func TestReceiveIterativePingFlood(t *testing.T) {
 		pingMsg := make([]byte, protocol.HeaderSize)
 		pingMsg[0] = byte(protocol.MessageTypePing)
 
-		for i := 0; i < pingCount; i++ {
+		for range pingCount {
 			if _, err := clientConn.Write(pingMsg); err != nil {
 				return
 			}
@@ -469,9 +467,7 @@ func TestRekeyThenDataExchange(t *testing.T) {
 	// Step 1: Send data before rekey
 	preRekeyData := []byte("before rekey")
 	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		data, err := server.Receive()
 		if err != nil {
 			t.Errorf("pre-rekey Receive failed: %v", err)
@@ -480,7 +476,7 @@ func TestRekeyThenDataExchange(t *testing.T) {
 		if !bytes.Equal(data, preRekeyData) {
 			t.Errorf("pre-rekey data mismatch: got %q", data)
 		}
-	}()
+	})
 
 	if err := client.Send(preRekeyData); err != nil {
 		t.Fatalf("pre-rekey Send failed: %v", err)
@@ -525,9 +521,7 @@ func TestRekeyThenDataExchange(t *testing.T) {
 
 	// Step 3: Send data after rekey (client -> server) - should work with new keys
 	postRekeyData := []byte("after rekey")
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		data, err := server.Receive()
 		if err != nil {
 			t.Errorf("post-rekey Receive failed: %v", err)
@@ -536,7 +530,7 @@ func TestRekeyThenDataExchange(t *testing.T) {
 		if !bytes.Equal(data, postRekeyData) {
 			t.Errorf("post-rekey data mismatch: got %q", data)
 		}
-	}()
+	})
 
 	if err := client.Send(postRekeyData); err != nil {
 		t.Fatalf("post-rekey Send failed: %v", err)
@@ -545,9 +539,7 @@ func TestRekeyThenDataExchange(t *testing.T) {
 
 	// Step 4: Send data after rekey (server -> client) - bidirectional verification
 	reverseData := []byte("server to client after rekey")
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		data, err := client.Receive()
 		if err != nil {
 			t.Errorf("reverse post-rekey Receive failed: %v", err)
@@ -556,7 +548,7 @@ func TestRekeyThenDataExchange(t *testing.T) {
 		if !bytes.Equal(data, reverseData) {
 			t.Errorf("reverse post-rekey data mismatch: got %q", data)
 		}
-	}()
+	})
 
 	if err := server.Send(reverseData); err != nil {
 		t.Fatalf("reverse post-rekey Send failed: %v", err)

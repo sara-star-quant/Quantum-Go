@@ -147,12 +147,10 @@ func TestStreamBadRecordAbortRacesSenders(t *testing.T) {
 		}()
 		var wg sync.WaitGroup
 		for range 3 {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
+			wg.Go(func() {
 				for rt.Send([]byte("x")) == nil {
 				}
-			}()
+			})
 		}
 		if _, err := cfc.Write([]byte{0x7f, 0, 0, 0, 0}); err != nil {
 			t.Fatal(err)

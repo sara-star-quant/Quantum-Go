@@ -65,12 +65,10 @@ func BenchmarkHandshakeLatency(b *testing.B) {
 				start := time.Now()
 				var wg sync.WaitGroup
 				var serverDone time.Duration
-				wg.Add(1)
-				go func() {
-					defer wg.Done()
+				wg.Go(func() {
 					_ = tunnel.ResponderHandshake(responder, s)
 					serverDone = time.Since(start)
-				}()
+				})
 				_ = tunnel.InitiatorHandshake(initiator, c)
 				clientTotal += time.Since(start)
 				wg.Wait()

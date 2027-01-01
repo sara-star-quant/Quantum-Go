@@ -469,7 +469,7 @@ func TestCHKEMDeterministicKeyDerivation(t *testing.T) {
 
 	// Derive multiple times
 	var results [][]byte
-	for i := 0; i < 5; i++ {
+	for range 5 {
 		secret, err := crypto.DeriveCHKEMSecret(x25519Secret, mlkemSecret, transcriptHash)
 		if err != nil {
 			t.Fatalf("DeriveCHKEMSecret failed: %v", err)

@@ -84,7 +84,7 @@ func TestLoggerJSONFormat(t *testing.T) {
 
 	output := buf.String()
 
-	var entry map[string]interface{}
+	var entry map[string]any
 	if err := json.Unmarshal([]byte(output), &entry); err != nil {
 		t.Fatalf("failed to parse JSON: %v", err)
 	}
@@ -161,7 +161,7 @@ func TestLoggerWith(t *testing.T) {
 	childLogger := logger.With(Fields{"child": "field"})
 	childLogger.Info("test")
 
-	var entry map[string]interface{}
+	var entry map[string]any
 	if err := json.Unmarshal(buf.Bytes(), &entry); err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +186,7 @@ func TestLoggerNamed(t *testing.T) {
 	childLogger := logger.Named("child")
 	childLogger.Info("test")
 
-	var entry map[string]interface{}
+	var entry map[string]any
 	if err := json.Unmarshal(buf.Bytes(), &entry); err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +227,7 @@ func TestLoggerDefaultFields(t *testing.T) {
 
 	logger.Info("test message")
 
-	var entry map[string]interface{}
+	var entry map[string]any
 	if err := json.Unmarshal(buf.Bytes(), &entry); err != nil {
 		t.Fatal(err)
 	}
@@ -252,7 +252,7 @@ func TestLoggerFieldMerging(t *testing.T) {
 	// Call with multiple field maps
 	logger.Info("test", Fields{"b": "2"}, Fields{"c": "3"})
 
-	var entry map[string]interface{}
+	var entry map[string]any
 	if err := json.Unmarshal(buf.Bytes(), &entry); err != nil {
 		t.Fatal(err)
 	}

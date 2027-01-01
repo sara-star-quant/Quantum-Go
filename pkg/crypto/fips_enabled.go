@@ -1,5 +1,4 @@
 //go:build fips
-// +build fips
 
 // Package crypto implements cryptographic primitives for the Quantum-Go tunnel.
 //

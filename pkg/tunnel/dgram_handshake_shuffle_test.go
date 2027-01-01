@@ -37,7 +37,7 @@ func shuffleHandshake(t *testing.T, rng *rand.Rand, drop, dup float64, maxRounds
 		return out
 	}
 
-	for round := 0; round < maxRounds; round++ {
+	for round := range maxRounds {
 		if round > 0 {
 			toResp = append(toResp, initiator.cached...)
 			toInit = append(toInit, responder.cached...)
@@ -76,13 +76,13 @@ func shuffleHandshake(t *testing.T, rng *rand.Rand, drop, dup float64, maxRounds
 // TestDgramHandshakeShuffledFlights checks the FSM pair converges under message
 // reordering and duplication without any retransmit, and under loss with them.
 func TestDgramHandshakeShuffledFlights(t *testing.T) {
-	for seed := int64(0); seed < 40; seed++ {
+	for seed := range int64(40) {
 		rng := rand.New(rand.NewSource(seed))
 		if r := shuffleHandshake(t, rng, 0, 0.5, 3); r != 0 {
 			t.Fatalf("seed %d: reorder+dup without loss completed in round %d; want 0", seed, r)
 		}
 	}
-	for seed := int64(0); seed < 40; seed++ {
+	for seed := range int64(40) {
 		rng := rand.New(rand.NewSource(seed))
 		if r := shuffleHandshake(t, rng, 0.4, 0.3, 60); r < 0 {
 			t.Fatalf("seed %d: no convergence under loss", seed)

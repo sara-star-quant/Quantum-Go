@@ -266,11 +266,9 @@ func TestPoolLifecycleConcurrentStress(t *testing.T) {
 	pool := lifecyclePool(t, addr, func(c *tunnel.PoolConfig) { c.MaxConns = maxConns })
 
 	var wg sync.WaitGroup
-	for g := 0; g < 12; g++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for i := 0; i < 15; i++ {
+	for range 12 {
+		wg.Go(func() {
+			for i := range 15 {
 				c, err := pool.Acquire(context.Background())
 				if err != nil {
 					t.Errorf("Acquire: %v", err)
@@ -291,7 +289,7 @@ func TestPoolLifecycleConcurrentStress(t *testing.T) {
 					_ = c.Release()
 				}
 			}
-		}()
+		})
 	}
 	wg.Wait()
 

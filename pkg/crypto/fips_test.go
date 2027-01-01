@@ -25,7 +25,7 @@ func TestFIPSMode(t *testing.T) {
 // TestFIPSModeConsistency verifies that FIPSMode returns the same value on multiple calls.
 func TestFIPSModeConsistency(t *testing.T) {
 	first := crypto.FIPSMode()
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		if crypto.FIPSMode() != first {
 			t.Errorf("FIPSMode() returned inconsistent values")
 		}

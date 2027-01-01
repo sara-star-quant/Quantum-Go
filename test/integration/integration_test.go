@@ -382,7 +382,7 @@ func TestConcurrentTransfers(t *testing.T) {
 	// Send multiple messages concurrently
 	messageCount := 10
 	messages := make([][]byte, messageCount)
-	for i := 0; i < messageCount; i++ {
+	for i := range messageCount {
 		messages[i] = []byte("Message " + string(rune('A'+i)))
 	}
 
@@ -395,7 +395,7 @@ func TestConcurrentTransfers(t *testing.T) {
 
 	// Receiver
 	received := make([][]byte, 0, messageCount)
-	for i := 0; i < messageCount; i++ {
+	for i := range messageCount {
 		data, err := serverTransport.Receive()
 		if err != nil {
 			t.Errorf("Receive %d error: %v", i, err)
@@ -443,7 +443,7 @@ func TestSessionStatistics(t *testing.T) {
 	messageCount := 5
 	messageSize := 100
 
-	for i := 0; i < messageCount; i++ {
+	for range messageCount {
 		msg := make([]byte, messageSize)
 		wg.Add(2)
 
@@ -636,7 +636,7 @@ func TestRekeyDuringDataTransfer(t *testing.T) {
 	// Server receiver goroutine - receives data from client
 	go func() {
 		defer close(serverRecvDone)
-		for i := 0; i < messageCount; i++ {
+		for i := range messageCount {
 			_, err := serverTransport.Receive()
 			if err != nil {
 				t.Errorf("Server receive %d error: %v", i, err)
@@ -664,7 +664,7 @@ func TestRekeyDuringDataTransfer(t *testing.T) {
 	}()
 
 	// Client sender - sends data and triggers rekey
-	for i := 0; i < messageCount; i++ {
+	for i := range messageCount {
 		msg := []byte("Message " + string(rune('A'+i%26)) + " #" + string(rune('0'+i/10)) + string(rune('0'+i%10)))
 
 		// Trigger rekey after some messages
@@ -772,7 +772,7 @@ func TestRekeyWithBidirectionalTraffic(t *testing.T) {
 // sendMessages sends count messages with the given prefix.
 func sendMessages(t *testing.T, transport *tunnel.Transport, count int, prefix string) {
 	t.Helper()
-	for i := 0; i < count; i++ {
+	for i := range count {
 		msg := []byte(prefix + string(rune('0'+i/10)) + string(rune('0'+i%10)))
 		if err := transport.Send(msg); err != nil {
 			t.Fatalf("%s send %d error: %v", prefix, i, err)
@@ -783,7 +783,7 @@ func sendMessages(t *testing.T, transport *tunnel.Transport, count int, prefix s
 // sendMessagesWithRekey sends count messages, triggering rekey at the specified index.
 func sendMessagesWithRekey(t *testing.T, transport *tunnel.Transport, count, rekeyAt int, prefix string) {
 	t.Helper()
-	for i := 0; i < count; i++ {
+	for i := range count {
 		if i == rekeyAt {
 			if err := transport.SendRekey(); err != nil {
 				t.Errorf("SendRekey error: %v", err)
@@ -799,7 +799,7 @@ func sendMessagesWithRekey(t *testing.T, transport *tunnel.Transport, count, rek
 // receiveMessages receives count messages with timeout.
 func receiveMessages(t *testing.T, recv <-chan []byte, count int, context string) {
 	t.Helper()
-	for i := 0; i < count; i++ {
+	for i := range count {
 		select {
 		case <-recv:
 		case <-time.After(5 * time.Second):
@@ -825,7 +825,7 @@ func TestMultipleSequentialRekeys(t *testing.T) {
 	serverErr := make(chan error, 1)
 	startReceiverWithErr(tp.serverTransport, serverRecv, serverErr)
 
-	for rekey := 0; rekey < rekeyCount; rekey++ {
+	for rekey := range rekeyCount {
 		runRekeyCycle(t, tp, rekey, messagesPerCycle, serverRecv, serverErr)
 	}
 }
@@ -835,7 +835,7 @@ func runRekeyCycle(t *testing.T, tp *testPair, cycle, msgCount int, recv <-chan 
 	t.Helper()
 
 	// Send messages with rekey at message 5
-	for i := 0; i < msgCount; i++ {
+	for i := range msgCount {
 		if i == 5 {
 			if err := tp.clientTransport.SendRekey(); err != nil {
 				t.Fatalf("Cycle %d: SendRekey error: %v", cycle, err)
@@ -848,7 +848,7 @@ func runRekeyCycle(t *testing.T, tp *testPair, cycle, msgCount int, recv <-chan 
 	}
 
 	// Receive and verify all messages
-	for i := 0; i < msgCount; i++ {
+	for i := range msgCount {
 		verifyCycleMessage(t, recv, errCh, cycle, i)
 	}
 
@@ -1041,7 +1041,7 @@ func TestRekeyUnderHighLoad(t *testing.T) {
 
 	// Server receiver
 	go func() {
-		for i := 0; i < messageCount; i++ {
+		for range messageCount {
 			_, err := serverTransport.Receive()
 			if err != nil {
 				continue
@@ -1055,7 +1055,7 @@ func TestRekeyUnderHighLoad(t *testing.T) {
 
 	// Sender with periodic rekeys
 	rekeyInterval := 100
-	for i := 0; i < messageCount; i++ {
+	for i := range messageCount {
 		msg := make([]byte, 1000)
 		for j := range msg {
 			msg[j] = byte((i + j) % 256)

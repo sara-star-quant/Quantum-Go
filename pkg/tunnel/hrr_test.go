@@ -52,7 +52,7 @@ func TestHelloRetryRequestStream(t *testing.T) {
 	errCh := make(chan error, 2)
 	go func() { errCh <- InitiatorHandshake(initiator, clientConn) }()
 	go func() { errCh <- ResponderHandshake(responder, serverConn) }()
-	for i := 0; i < 2; i++ {
+	for range 2 {
 		if err := <-errCh; err != nil {
 			t.Fatalf("handshake: %v", err)
 		}

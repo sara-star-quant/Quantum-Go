@@ -16,18 +16,16 @@ import (
 // old separate-lock deliverHandshake this fails (two sessions, leaked slot) under
 // -race / repetition.
 func TestReserveSourceBootstrapRace(t *testing.T) {
-	for attempt := 0; attempt < 50; attempt++ {
+	for attempt := range 50 {
 		ep := mustEndpoint(t, newBlackholeConn())
 		src := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 40000}
 		frame := clientHelloFrame(t, 0x1234, 0, 64, 64, nil)
 
 		var wg sync.WaitGroup
 		for range 2 {
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
+			wg.Go(func() {
 				_ = ep.routeDatagram(src, append([]byte(nil), frame...))
-			}()
+			})
 		}
 		wg.Wait()
 

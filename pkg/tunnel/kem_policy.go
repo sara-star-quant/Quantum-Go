@@ -1,6 +1,8 @@
 package tunnel
 
 import (
+	"slices"
+
 	"github.com/sara-star-quant/quantum-go/pkg/chkem"
 
 	qerrors "github.com/sara-star-quant/quantum-go/internal/errors"
@@ -19,11 +21,8 @@ func (p kemPolicy) supported() []chkem.SuiteID {
 	}
 	out := make([]chkem.SuiteID, 0, len(all))
 	for _, id := range all {
-		for _, allowed := range p {
-			if id == allowed {
-				out = append(out, id)
-				break
-			}
+		if slices.Contains(p, id) {
+			out = append(out, id)
 		}
 	}
 	return out
@@ -72,10 +71,8 @@ func (p kemPolicy) resolve(wireID uint16) (chkem.Suite, error) {
 // the peer's list, or false when there is no overlap.
 func (p kemPolicy) mutual(peer []uint16) (chkem.SuiteID, bool) {
 	for _, local := range p.supported() {
-		for _, offered := range peer {
-			if uint16(local) == offered {
-				return local, true
-			}
+		if slices.Contains(peer, uint16(local)) {
+			return local, true
 		}
 	}
 	return 0, false

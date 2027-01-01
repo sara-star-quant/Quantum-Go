@@ -30,15 +30,13 @@ func runStaticAuthHandshake(t *testing.T, serverCfg, clientCfg tunnel.TransportC
 	addr := listener.Addr().String()
 
 	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		conn, err := listener.Accept()
 		if err == nil && conn != nil {
 			serverAccepted = true
 			_ = conn.Close()
 		}
-	}()
+	})
 
 	// A client with no credentials opts in, so the server's refusal is what these tests observe.
 	if clientCfg.PSK == nil && clientCfg.PinnedServerKey == nil {

@@ -81,11 +81,11 @@ func TestStreamSendBatchIsAtomicUnderConcurrency(t *testing.T) {
 
 	const senders, batches, perBatch = 4, 20, 16
 	var wg sync.WaitGroup
-	for s := 0; s < senders; s++ {
+	for s := range senders {
 		wg.Add(1)
 		go func(s int) {
 			defer wg.Done()
-			for b := 0; b < batches; b++ {
+			for b := range batches {
 				id := uint32(s*batches + b)
 				batch := make([][]byte, perBatch)
 				for i := range batch {
@@ -101,7 +101,7 @@ func TestStreamSendBatchIsAtomicUnderConcurrency(t *testing.T) {
 
 	total := senders * batches * perBatch
 	var curBatch, nextIdx uint32 = ^uint32(0), 0
-	for n := 0; n < total; n++ {
+	for n := range total {
 		got, err := c.Receive()
 		if err != nil {
 			t.Fatalf("Receive %d/%d: %v", n, total, err)

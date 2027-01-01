@@ -209,8 +209,8 @@ func TestPrometheusExporterEmptyLabels(t *testing.T) {
 	output := buf.String()
 
 	// With no labels, metrics should not have curly braces (except histograms)
-	lines := strings.Split(output, "\n")
-	for _, line := range lines {
+	lines := strings.SplitSeq(output, "\n")
+	for line := range lines {
 		if strings.HasPrefix(line, "test_sessions_active") {
 			if strings.Contains(line, "{") && !strings.Contains(line, "_bucket") {
 				t.Errorf("gauge metric should not have labels: %s", line)

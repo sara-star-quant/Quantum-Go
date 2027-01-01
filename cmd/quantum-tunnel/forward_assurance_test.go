@@ -32,7 +32,7 @@ func (s *syncBuffer) lines() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out []string
-	for _, l := range strings.Split(strings.TrimSpace(s.b.String()), "\n") {
+	for l := range strings.SplitSeq(strings.TrimSpace(s.b.String()), "\n") {
 		if l != "" {
 			out = append(out, l)
 		}

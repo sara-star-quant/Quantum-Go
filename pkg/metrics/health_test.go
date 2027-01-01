@@ -209,7 +209,7 @@ func TestHealthCheckErrorRate(t *testing.T) {
 	h := NewHealthCheck(c, "1.0.0")
 
 	// Add many successful packets
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		c.RecordPacketSent()
 	}
 
@@ -219,7 +219,7 @@ func TestHealthCheckErrorRate(t *testing.T) {
 	}
 
 	// Add some errors (>1% threshold for degraded)
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		c.RecordEncryptError()
 	}
 

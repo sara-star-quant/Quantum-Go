@@ -15,7 +15,7 @@ func TestHandleDataToAllocations(t *testing.T) {
 	tx, rx := inplaceSessionPair(t)
 	tr := &Transport{session: rx, codec: protocol.NewCodec()}
 	frames := make([][]byte, 0, 8192)
-	for i := 0; i < 8192; i++ {
+	for i := range 8192 {
 		f, _, err := tx.encryptFrameTo(nil, bytes.Repeat([]byte{byte(i)}, 1400), nil)
 		if err != nil {
 			t.Fatal(err)

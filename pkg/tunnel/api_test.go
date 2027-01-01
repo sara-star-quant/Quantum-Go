@@ -30,9 +30,7 @@ func TestDialAndListen(t *testing.T) {
 	var receivedData []byte
 
 	// Server goroutine
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		conn, err := listener.Accept()
 		if err != nil {
 			serverErr = fmt.Errorf("Accept failed: %w", err)
@@ -46,12 +44,10 @@ func TestDialAndListen(t *testing.T) {
 			return
 		}
 		receivedData = data
-	}()
+	})
 
 	// Client goroutine
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		// Give server time to start accepting
 		time.Sleep(50 * time.Millisecond)
 
@@ -66,7 +62,7 @@ func TestDialAndListen(t *testing.T) {
 			clientErr = fmt.Errorf("Send failed: %w", err)
 			return
 		}
-	}()
+	})
 
 	wg.Wait()
 
@@ -211,10 +207,8 @@ func TestMultipleClients(t *testing.T) {
 	var mu sync.Mutex
 
 	// Server: accept numClients connections
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		for i := 0; i < numClients; i++ {
+	wg.Go(func() {
+		for i := range numClients {
 			conn, err := listener.Accept()
 			if err != nil {
 				errors <- fmt.Errorf("Accept %d failed: %w", i, err)
@@ -234,10 +228,10 @@ func TestMultipleClients(t *testing.T) {
 				mu.Unlock()
 			}(conn)
 		}
-	}()
+	})
 
 	// Clients
-	for i := 0; i < numClients; i++ {
+	for i := range numClients {
 		wg.Add(1)
 		go func(clientID int) {
 			defer wg.Done()
@@ -284,7 +278,7 @@ func TestMultipleClients(t *testing.T) {
 	if numReceived != numClients {
 		t.Errorf("Received %d messages, want %d", numReceived, numClients)
 	}
-	for i := 0; i < numClients; i++ {
+	for i := range numClients {
 		expected := fmt.Sprintf("Message from client %d", i)
 		mu.Lock()
 		received := receivedMessages[expected]
@@ -311,9 +305,7 @@ func TestBidirectionalCommunication(t *testing.T) {
 	serverMsg := []byte("Hello from server")
 
 	// Server
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		conn, err := listener.Accept()
 		if err != nil {
 			serverErr = fmt.Errorf("Accept failed: %w", err)
@@ -336,12 +328,10 @@ func TestBidirectionalCommunication(t *testing.T) {
 		if err := conn.Send(serverMsg); err != nil {
 			serverErr = fmt.Errorf("Server send failed: %w", err)
 		}
-	}()
+	})
 
 	// Client
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		time.Sleep(50 * time.Millisecond)
 
 		client, err := tunnel.DialInsecure("tcp", addr)
@@ -366,7 +356,7 @@ func TestBidirectionalCommunication(t *testing.T) {
 		if !bytes.Equal(data, serverMsg) {
 			clientErr = fmt.Errorf("Client got %q, want %q", data, serverMsg)
 		}
-	}()
+	})
 
 	wg.Wait()
 

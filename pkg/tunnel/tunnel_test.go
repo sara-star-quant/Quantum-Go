@@ -237,7 +237,7 @@ func TestSessionStats(t *testing.T) {
 	_ = session.InitializeKeys(masterSecret, constants.CipherSuiteAES256GCM)
 
 	// Encrypt some data
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		_, _, err := session.Encrypt([]byte("test"))
 		if err != nil {
 			t.Fatalf("Encrypt failed: %v", err)

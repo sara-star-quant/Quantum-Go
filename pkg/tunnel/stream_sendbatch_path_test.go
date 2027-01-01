@@ -53,7 +53,7 @@ func TestSendBatchBothPathsDeliverInOrder(t *testing.T) {
 			const batches, per = 40, 12
 			errc := make(chan error, 1)
 			go func() {
-				for b := 0; b < batches; b++ {
+				for b := range batches {
 					batch := make([][]byte, per)
 					for i := range batch {
 						p := make([]byte, 64+(i%4)*900)
@@ -68,8 +68,8 @@ func TestSendBatchBothPathsDeliverInOrder(t *testing.T) {
 				}
 				errc <- nil
 			}()
-			for b := 0; b < batches; b++ {
-				for i := 0; i < per; i++ {
+			for b := range batches {
+				for i := range per {
 					got, err := receiver.Receive()
 					if err != nil {
 						t.Fatalf("Receive batch %d idx %d: %v", b, i, err)

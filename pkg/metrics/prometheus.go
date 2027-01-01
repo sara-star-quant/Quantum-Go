@@ -20,7 +20,7 @@ type promWriter struct {
 	err error
 }
 
-func (pw *promWriter) writef(format string, args ...interface{}) {
+func (pw *promWriter) writef(format string, args ...any) {
 	if pw.err != nil {
 		return
 	}

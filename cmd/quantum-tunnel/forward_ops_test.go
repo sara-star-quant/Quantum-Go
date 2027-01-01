@@ -46,7 +46,7 @@ func scrape(t *testing.T, addr, path string) (int, string) {
 
 // metric returns the value of one forward metric from a scrape, or -1 when it is absent.
 func metric(body, name string) int64 {
-	for _, line := range strings.Split(body, "\n") {
+	for line := range strings.SplitSeq(body, "\n") {
 		if rest, ok := strings.CutPrefix(line, "quantum_tunnel_forward_"+name+" "); ok {
 			var v int64
 			for _, c := range rest {
@@ -261,7 +261,7 @@ func TestDrainTimesOutOnAStuckConnection(t *testing.T) {
 
 func TestDrainWithNothingOpenSucceedsAtOnce(t *testing.T) {
 	o := newForwardOps()
-	for i := 0; i < 200; i++ {
+	for range 200 {
 		if !o.drain(0) {
 			t.Fatal("drain(0) reported failure with no open connections")
 		}
@@ -292,7 +292,7 @@ func TestMetricsCountBytesThroughTheTunnel(t *testing.T) {
 	_ = c.Close()
 	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
 		_, body := scrape(t, maddr, "/metrics")
-		for _, line := range strings.Split(body, "\n") {
+		for line := range strings.SplitSeq(body, "\n") {
 			if strings.HasPrefix(line, "quantum_tunnel_bytes_sent_total ") && !strings.HasSuffix(line, " 0") {
 				return
 			}

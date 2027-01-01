@@ -263,7 +263,7 @@ func TestPoolConnectionReuse(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 
 	// Acquire and release multiple times
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		conn, err := pool.Acquire(ctx)
 		if err != nil {
 			t.Fatalf("Acquire %d failed: %v", i, err)
@@ -329,7 +329,7 @@ func TestPoolMaxConnections(t *testing.T) {
 
 	// Acquire max connections
 	var conns []*tunnel.PoolConn
-	for i := 0; i < 2; i++ {
+	for i := range 2 {
 		conn, err := pool.Acquire(ctx)
 		if err != nil {
 			t.Fatalf("Acquire %d failed: %v", i, err)
@@ -606,7 +606,7 @@ func TestPoolStats(t *testing.T) {
 	time.Sleep(50 * time.Millisecond)
 
 	// Perform some operations
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		conn, err := pool.Acquire(ctx)
 		if err != nil {
 			t.Fatalf("Acquire %d failed: %v", i, err)
@@ -681,11 +681,11 @@ func TestPoolConcurrentAccess(t *testing.T) {
 	var wg sync.WaitGroup
 	errors := make(chan error, numWorkers*numOps)
 
-	for i := 0; i < numWorkers; i++ {
+	for i := range numWorkers {
 		wg.Add(1)
 		go func(workerID int) {
 			defer wg.Done()
-			for j := 0; j < numOps; j++ {
+			for range numOps {
 				conn, err := pool.Acquire(ctx)
 				if err != nil {
 					errors <- err

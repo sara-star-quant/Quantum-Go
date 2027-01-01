@@ -110,7 +110,7 @@ func TestDatagramConnUnderReorderDup(t *testing.T) {
 	defer func() { _ = epB.Close() }()
 
 	const n = 50
-	for i := 0; i < n; i++ {
+	for i := range n {
 		if err := client.Send([]byte(fmt.Sprintf("msg-%03d", i))); err != nil {
 			t.Fatalf("send %d: %v", i, err)
 		}
@@ -142,7 +142,7 @@ func TestDatagramConnUnderReorderDup(t *testing.T) {
 			t.Fatalf("only received %d/%d unique payloads", countMsgs(seen), n)
 		}
 	}
-	for i := 0; i < n; i++ {
+	for i := range n {
 		key := fmt.Sprintf("msg-%03d", i)
 		if seen[key] == 0 {
 			t.Fatalf("missing payload %q", key)
@@ -310,7 +310,7 @@ func recvWithTimeout(t *testing.T, c *DatagramConn) []byte {
 
 func TestStashEarlyBoundsAndFlushStops(t *testing.T) {
 	ds := &datagramSession{}
-	for i := 0; i < earlyDatagramCap+3; i++ {
+	for i := range earlyDatagramCap + 3 {
 		if !ds.stashEarly([]byte{byte(i)}, memAddr{name: "p"}, earlyDatagramCap) {
 			t.Fatal("stashEarly reported flushed before any flush")
 		}

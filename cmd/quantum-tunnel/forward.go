@@ -616,7 +616,7 @@ func buildForwardConfig(server bool, a forwardAuth) (tunnel.TransportConfig, err
 		cfg.KEMSuite = suite.ID()
 	}
 	if a.allowSuites != "" {
-		for _, name := range strings.Split(a.allowSuites, ",") {
+		for name := range strings.SplitSeq(a.allowSuites, ",") {
 			suite, err := suiteByName(strings.TrimSpace(name))
 			if err != nil {
 				return cfg, fmt.Errorf("--allow-suite: %w", err)

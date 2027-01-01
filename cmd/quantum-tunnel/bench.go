@@ -83,10 +83,8 @@ func benchHandshakes(count int) {
 	var wg sync.WaitGroup
 
 	// Server goroutine
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		for i := 0; i < count; i++ {
+	wg.Go(func() {
+		for range count {
 			conn, err := listener.Accept()
 			if err != nil {
 				errors++
@@ -94,11 +92,11 @@ func benchHandshakes(count int) {
 			}
 			_ = conn.Close()
 		}
-	}()
+	})
 
 	// Client goroutines
 	startTime := time.Now()
-	for i := 0; i < count; i++ {
+	for i := range count {
 		handshakeStart := time.Now()
 
 		client, err := tunnel.DialInsecure("tcp", addr)
@@ -171,7 +169,7 @@ func benchDatagramHandshakes(count int) {
 	errors := 0
 
 	startTime := time.Now()
-	for i := 0; i < count; i++ {
+	for i := range count {
 		handshakeStart := time.Now()
 
 		session, err := tunnel.DialDatagram(initiator, dst)
@@ -344,9 +342,7 @@ func measureTunnel(totalBytes int64, duration time.Duration, chunk []byte) (thro
 
 	// Receive() handles rekey messages internally and only returns data frames, so the
 	// counter reflects application payload.
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		conn, err := listener.Accept()
 		if err != nil {
 			srvErr = fmt.Errorf("accept: %w", err)
@@ -372,11 +368,9 @@ func measureTunnel(totalBytes int64, duration time.Duration, chunk []byte) (thro
 		if !receiveStart.IsZero() {
 			receiveDuration = time.Since(receiveStart)
 		}
-	}()
+	})
 
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		client, err := tunnel.DialInsecure("tcp", addr)
 		if err != nil {
 			cliErr = fmt.Errorf("dial: %w", err)
@@ -417,7 +411,7 @@ func measureTunnel(totalBytes int64, duration time.Duration, chunk []byte) (thro
 		// Close unblocks the drainer; wait for it so the goroutine doesn't outlive us.
 		_ = client.Close()
 		<-drainerDone
-	}()
+	})
 
 	wg.Wait()
 	res = throughputResult{
@@ -450,9 +444,7 @@ func measureTCP(totalBytes int64, duration time.Duration, chunk []byte) (through
 	var srvErr, cliErr error
 	cpuStart := processCPUTime()
 
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		conn, err := ln.Accept()
 		if err != nil {
 			srvErr = err
@@ -476,11 +468,9 @@ func measureTCP(totalBytes int64, duration time.Duration, chunk []byte) (through
 		if !receiveStart.IsZero() {
 			receiveDuration = time.Since(receiveStart)
 		}
-	}()
+	})
 
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
+	wg.Go(func() {
 		conn, err := net.Dial("tcp", ln.Addr().String())
 		if err != nil {
 			cliErr = err
@@ -497,7 +487,7 @@ func measureTCP(totalBytes int64, duration time.Duration, chunk []byte) (through
 			}
 		}
 		sendDuration = time.Since(sendStart)
-	}()
+	})
 
 	wg.Wait()
 	res = throughputResult{

@@ -613,7 +613,7 @@ func (p *Pool) runHealthCheck() {
 		ctx, cancel := context.WithTimeout(context.Background(), p.config.DialTimeout)
 		defer cancel()
 
-		for i := 0; i < deficit; i++ {
+		for range deficit {
 			pc, err := p.createConn(ctx)
 			if err != nil {
 				break

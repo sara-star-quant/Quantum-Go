@@ -38,6 +38,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"io"
+	"slices"
 
 	"github.com/sara-star-quant/quantum-go/internal/constants"
 	qerrors "github.com/sara-star-quant/quantum-go/internal/errors"
@@ -845,10 +846,8 @@ func selectCipherSuite(offered []constants.CipherSuite) constants.CipherSuite {
 	supported := protocol.SupportedCipherSuites()
 
 	for _, o := range offered {
-		for _, s := range supported {
-			if o == s {
-				return o
-			}
+		if slices.Contains(supported, o) {
+			return o
 		}
 	}
 

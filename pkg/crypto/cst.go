@@ -223,7 +223,7 @@ func RNGHealthCheck() *CSTResult {
 	// Check 1: Neither sample should be all zeros
 	allZeros1 := true
 	allZeros2 := true
-	for i := 0; i < 32; i++ {
+	for i := range 32 {
 		if sample1[i] != 0 {
 			allZeros1 = false
 		}

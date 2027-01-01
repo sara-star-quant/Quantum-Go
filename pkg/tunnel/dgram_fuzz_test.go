@@ -57,7 +57,7 @@ func FuzzRouteDatagram(f *testing.F) {
 			t.Fatal(err)
 		}
 		defer func() { _ = ep.Close() }()
-		for i := 0; i < 4; i++ {
+		for i := range 4 {
 			_ = ep.routeDatagram(memAddr{name: string(rune('a' + i))}, data)
 		}
 		ep.registry.mu.Lock()

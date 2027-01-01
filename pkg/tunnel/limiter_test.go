@@ -42,7 +42,7 @@ func TestIPRateLimiter(t *testing.T) {
 
 	// 7. Test no limit
 	noLimit := NewIPRateLimiter(0)
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		if !noLimit.AllowConnection(ip) {
 			t.Error("expected connection to always be allowed with no limit")
 		}
@@ -76,7 +76,7 @@ func TestHandshakeLimiter(t *testing.T) {
 
 	// 4. Test no limit
 	noLimit := NewHandshakeLimiter(0, 0)
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		if !noLimit.AllowHandshake() {
 			t.Error("expected handshake to always be allowed with no limit")
 		}

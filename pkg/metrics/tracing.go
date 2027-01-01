@@ -23,7 +23,7 @@ type SpanOption func(*spanConfig)
 
 type spanConfig struct {
 	kind       SpanKind
-	attributes map[string]interface{}
+	attributes map[string]any
 }
 
 // SpanKind identifies the type of span.
@@ -44,7 +44,7 @@ func WithSpanKind(kind SpanKind) SpanOption {
 }
 
 // WithAttributes sets span attributes.
-func WithAttributes(attrs map[string]interface{}) SpanOption {
+func WithAttributes(attrs map[string]any) SpanOption {
 	return func(c *spanConfig) {
 		c.attributes = attrs
 	}
@@ -77,7 +77,7 @@ type RecordedSpan struct {
 	EndTime    time.Time
 	Duration   time.Duration
 	Kind       SpanKind
-	Attributes map[string]interface{}
+	Attributes map[string]any
 	Error      error
 	TraceID    string
 	SpanID     string
@@ -95,7 +95,7 @@ func NewSimpleTracer() *SimpleTracer {
 func (t *SimpleTracer) StartSpan(ctx context.Context, name string, opts ...SpanOption) (context.Context, SpanEnder) {
 	cfg := &spanConfig{
 		kind:       SpanKindInternal,
-		attributes: make(map[string]interface{}),
+		attributes: make(map[string]any),
 	}
 	for _, opt := range opts {
 		opt(cfg)
@@ -229,8 +229,8 @@ type SpanAttributes struct {
 }
 
 // ToMap converts SpanAttributes to a generic map for use with tracers.
-func (a SpanAttributes) ToMap() map[string]interface{} {
-	m := make(map[string]interface{})
+func (a SpanAttributes) ToMap() map[string]any {
+	m := make(map[string]any)
 	if a.SessionID != "" {
 		m["session.id"] = a.SessionID
 	}

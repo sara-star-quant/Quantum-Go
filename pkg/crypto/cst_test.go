@@ -187,7 +187,7 @@ func TestCSTInFIPSMode(t *testing.T) {
 
 // TestMultipleRNGHealthChecks runs multiple health checks to verify consistency
 func TestMultipleRNGHealthChecks(t *testing.T) {
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		result := crypto.RNGHealthCheck()
 		if !result.Passed {
 			t.Errorf("RNG health check %d failed: %v", i, result.Error)

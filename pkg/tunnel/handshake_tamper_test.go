@@ -24,7 +24,7 @@ func tamperOffsets(n int) []int {
 		return all
 	}
 	var out []int
-	for i := 0; i < n; i++ {
+	for i := range n {
 		if i < 64 || i >= n-64 || i%3 == 0 {
 			out = append(out, i)
 		}

@@ -1,5 +1,4 @@
 //go:build !otel
-// +build !otel
 
 package metrics
 

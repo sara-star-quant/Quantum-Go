@@ -157,7 +157,7 @@ func connectDatagram(addr string, offload bool, duration time.Duration, chunk, b
 	}
 	defer func() { _ = ep.Close() }()
 	var conn *tunnel.DatagramConn
-	for i := 0; i < dialAttempts; i++ {
+	for range dialAttempts {
 		if conn, err = tunnel.DialDatagram(ep, dst); err == nil {
 			break
 		}

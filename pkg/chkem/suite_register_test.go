@@ -2,6 +2,8 @@ package chkem
 
 import (
 	"errors"
+	"maps"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -17,9 +19,7 @@ func isolateRegistry(t *testing.T) {
 	t.Helper()
 	registryMu.Lock()
 	saved := make(map[SuiteID]Suite, len(registry))
-	for k, v := range registry {
-		saved[k] = v
-	}
+	maps.Copy(saved, registry)
 	savedOrder := append([]SuiteID(nil), order...)
 	registryMu.Unlock()
 	t.Cleanup(func() {
@@ -146,7 +146,7 @@ func TestExternalConstructorsRejectReservedID(t *testing.T) {
 func TestRegistryConcurrent(t *testing.T) {
 	isolateRegistry(t)
 	var wg sync.WaitGroup
-	for i := 0; i < 16; i++ {
+	for i := range 16 {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
@@ -159,12 +159,7 @@ func TestRegistryConcurrent(t *testing.T) {
 }
 
 func contains(ids []SuiteID, id SuiteID) bool {
-	for _, x := range ids {
-		if x == id {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(ids, id)
 }
 
 func TestRegisterSuiteCap(t *testing.T) {

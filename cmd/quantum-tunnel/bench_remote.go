@@ -203,7 +203,7 @@ func connectOne(addr string, plain bool, totalBytes int64, duration time.Duratio
 	if plain {
 		var conn net.Conn
 		var err error
-		for i := 0; i < dialAttempts; i++ {
+		for range dialAttempts {
 			if conn, err = net.Dial("tcp", addr); err == nil {
 				break
 			}
@@ -224,7 +224,7 @@ func connectOne(addr string, plain bool, totalBytes int64, duration time.Duratio
 	} else {
 		var client *tunnel.Tunnel
 		var err error
-		for i := 0; i < dialAttempts; i++ {
+		for range dialAttempts {
 			if client, err = tunnel.DialInsecure("tcp", addr); err == nil {
 				break
 			}
@@ -278,12 +278,10 @@ func connectFlows(addr string, plain bool, totalBytes int64, duration time.Durat
 	results := make([]throughputResult, flows)
 	errs := make([]error, flows)
 	var wg sync.WaitGroup
-	for i := 0; i < flows; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	for i := range flows {
+		wg.Go(func() {
 			results[i], errs[i] = connectOne(addr, plain, per, duration, chunk, dialAttempts)
-		}()
+		})
 	}
 	wg.Wait()
 	var res throughputResult

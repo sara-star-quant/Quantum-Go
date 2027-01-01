@@ -61,10 +61,7 @@ func fragmentHandshake(base protocol.DatagramHandshakeHeader, msg []byte, pad bo
 	frames := make([][]byte, 0, (total+maxFrag-1)/maxFrag)
 	seq := base.Seq
 	for off := 0; off < total; off += maxFrag {
-		end := off + maxFrag
-		if end > total {
-			end = total
-		}
+		end := min(off+maxFrag, total)
 		h := base
 		h.Seq = seq
 		h.FragOffset = uint16(off)       // #nosec G115 -- offset bounded by handshake flight size (< 64KiB)

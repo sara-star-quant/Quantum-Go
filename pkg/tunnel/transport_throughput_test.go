@@ -90,9 +90,7 @@ func benchStreamRecords(b *testing.B, sizes []int) {
 
 			stop := make(chan struct{})
 			var wg sync.WaitGroup
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
+			wg.Go(func() {
 				for {
 					select {
 					case <-stop:
@@ -106,7 +104,7 @@ func benchStreamRecords(b *testing.B, sizes []int) {
 						return
 					}
 				}
-			}()
+			})
 
 			b.SetBytes(int64(size))
 			b.ReportAllocs()
@@ -141,9 +139,7 @@ func BenchmarkStreamSendBatch(b *testing.B) {
 
 				stop := make(chan struct{})
 				var wg sync.WaitGroup
-				wg.Add(1)
-				go func() {
-					defer wg.Done()
+				wg.Go(func() {
 					for {
 						select {
 						case <-stop:
@@ -160,7 +156,7 @@ func BenchmarkStreamSendBatch(b *testing.B) {
 							return
 						}
 					}
-				}()
+				})
 
 				b.SetBytes(int64(size))
 				b.ReportAllocs()
@@ -190,9 +186,7 @@ func BenchmarkStreamReceiveInto(b *testing.B) {
 			payload := make([]byte, size)
 			stop := make(chan struct{})
 			var wg sync.WaitGroup
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
+			wg.Go(func() {
 				for {
 					select {
 					case <-stop:
@@ -203,7 +197,7 @@ func BenchmarkStreamReceiveInto(b *testing.B) {
 						return
 					}
 				}
-			}()
+			})
 			buf := make([]byte, 0, size)
 			b.SetBytes(int64(size))
 			b.ReportAllocs()

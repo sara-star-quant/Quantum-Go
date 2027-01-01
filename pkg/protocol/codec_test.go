@@ -873,7 +873,7 @@ func TestMultipleRoundtrips(t *testing.T) {
 
 	// Encode and decode multiple times
 	var lastEncoded []byte
-	for i := 0; i < 10; i++ {
+	for i := range 10 {
 		encoded, err := codec.EncodeClientHello(original)
 		if err != nil {
 			t.Fatalf("encode %d failed: %v", i, err)

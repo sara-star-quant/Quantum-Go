@@ -24,7 +24,7 @@ func TestConnRegistryAddAssignsUniqueNonZeroIndices(t *testing.T) {
 	const n = 1000
 	seen := make(map[uint32]*datagramSession, n)
 
-	for i := 0; i < n; i++ {
+	for i := range n {
 		ds := &datagramSession{}
 		idx, err := r.add(ds)
 		if err != nil {
@@ -78,7 +78,7 @@ func TestConnRegistryHalfOpenCap(t *testing.T) {
 
 	// The ceiling is global, not per-source. tryAddHalfOpen is the direct primitive
 	// (reserveSource dedups in production), so it bumps the global counter each call.
-	for i := 0; i < ceiling; i++ {
+	for i := range ceiling {
 		if !r.tryAddHalfOpen(src) {
 			t.Fatalf("half-open %d should be admitted (ceiling %d)", i, ceiling)
 		}
@@ -142,7 +142,7 @@ func TestConnRegistryReleaseHalfOpenNeverNegative(t *testing.T) {
 	// Release with no prior add must not underflow halfOpenTotal (the per-source map
 	// no-ops at 0), and the registry must then still accept the full ceiling.
 	r.releaseHalfOpen(src)
-	for i := 0; i < ceiling; i++ {
+	for i := range ceiling {
 		if !r.tryAddHalfOpen(src) {
 			t.Fatalf("admit %d after spurious release", i)
 		}

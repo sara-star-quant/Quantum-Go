@@ -184,11 +184,9 @@ func TestSendAndSendBatchAreConcurrencySafe(t *testing.T) {
 			}
 
 			var wg sync.WaitGroup
-			for id := 0; id < senders; id++ {
-				wg.Add(1)
-				go func() {
-					defer wg.Done()
-					for n := 0; n < perSender; n++ {
+			for id := range senders {
+				wg.Go(func() {
+					for n := range perSender {
 						throttle()
 						var err error
 						if id%2 == 0 {
@@ -203,7 +201,7 @@ func TestSendAndSendBatchAreConcurrencySafe(t *testing.T) {
 							return
 						}
 					}
-				}()
+				})
 			}
 			wg.Wait()
 

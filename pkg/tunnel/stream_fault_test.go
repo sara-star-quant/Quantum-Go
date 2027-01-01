@@ -322,9 +322,7 @@ func TestStreamRekeyUnderLoad(t *testing.T) {
 
 	var wg sync.WaitGroup
 	for range senders {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for i := range each {
 				if err := client.Send([]byte("load")); err != nil {
 					t.Errorf("Send: %v", err)
@@ -334,7 +332,7 @@ func TestStreamRekeyUnderLoad(t *testing.T) {
 					_ = client.SendRekey()
 				}
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	within(t, "all records", func() struct{} { <-recvDone; return struct{}{} })

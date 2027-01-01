@@ -154,7 +154,7 @@ func TestRekeyTrialDecryptionToleratesSendTiming(t *testing.T) {
 
 	// The race: initiator keeps sending OLD-key data after InitiateRekey but before it
 	// processes the response. The responder must decrypt these on its current cipher.
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		if err := send(initiator, responder, []byte("old-key after init")); err != nil {
 			t.Fatalf("old-key packet %d after rekey init: %v", i, err)
 		}
@@ -168,7 +168,7 @@ func TestRekeyTrialDecryptionToleratesSendTiming(t *testing.T) {
 	}
 
 	// New-key data in both directions must decrypt via trial promotion.
-	for i := 0; i < 100; i++ {
+	for i := range 100 {
 		if err := send(initiator, responder, []byte("new-key after switch")); err != nil {
 			t.Fatalf("new-key initiator->responder packet %d: %v", i, err)
 		}
@@ -203,7 +203,7 @@ func TestRekeyReplayWindowRejectsBoundaryReplay(t *testing.T) {
 	}
 
 	// Pre-rekey traffic so the rekey happens mid-stream (boundary sequence > 0).
-	for i := 0; i < 3; i++ {
+	for range 3 {
 		ct, seq, err := initiator.Encrypt([]byte("pre"))
 		if err != nil {
 			t.Fatal(err)

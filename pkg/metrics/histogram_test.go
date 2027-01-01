@@ -160,16 +160,16 @@ func TestHistogramConcurrency(t *testing.T) {
 	h := NewHistogram([]float64{10, 50, 100, 500, 1000})
 
 	done := make(chan bool)
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		go func() {
-			for j := 0; j < 100; j++ {
+			for j := range 100 {
 				h.Observe(float64(j))
 			}
 			done <- true
 		}()
 	}
 
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		<-done
 	}
 

@@ -433,7 +433,7 @@ func randIndex() (uint32, error) {
 func (r *connRegistry) add(s *datagramSession) (uint32, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	for i := 0; i < maxIndexAllocAttempts; i++ {
+	for range maxIndexAllocAttempts {
 		idx, err := randIndex()
 		if err != nil {
 			return 0, err
@@ -1076,11 +1076,9 @@ func (e *DatagramEndpoint) Serve() {
 	}
 	var wg sync.WaitGroup
 	for _, bio := range append([]batchIO{e.batch}, e.extraBatch...) {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			recvLoop(bio)
-		}()
+		})
 	}
 	wg.Wait()
 }

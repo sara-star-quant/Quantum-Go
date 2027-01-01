@@ -236,17 +236,9 @@ const (
 
 // Event represents a structured tunnel event.
 type Event struct {
-	Type      EventType              `json:"type"`
-	Timestamp time.Time              `json:"timestamp"`
-	SessionID string                 `json:"session_id,omitempty"`
-	Fields    map[string]interface{} `json:"fields,omitempty"`
-	Error     string                 `json:"error,omitempty"`
-}
-
-// min returns the smaller of two integers.
-func min(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
+	Type      EventType      `json:"type"`
+	Timestamp time.Time      `json:"timestamp"`
+	SessionID string         `json:"session_id,omitempty"`
+	Fields    map[string]any `json:"fields,omitempty"`
+	Error     string         `json:"error,omitempty"`
 }

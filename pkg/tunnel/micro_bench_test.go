@@ -137,7 +137,7 @@ func BenchmarkMicroRegistryLookupParallel(b *testing.B) {
 // measurement; a genuine regression allocates in every attempt and still exceeds limit.
 func quietAllocs(limit float64, f func()) float64 {
 	best := math.MaxFloat64
-	for attempt := 0; attempt < 20; attempt++ {
+	for range 20 {
 		if got := testing.AllocsPerRun(100, f); got < best {
 			best = got
 		}

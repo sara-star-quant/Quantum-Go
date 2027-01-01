@@ -3,6 +3,7 @@ package metrics
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net"
 	"net/http"
 	"runtime"
@@ -89,9 +90,7 @@ func (h *HealthCheck) RemoveCheck(name string) {
 func (h *HealthCheck) Check() HealthResponse {
 	h.mu.RLock()
 	checks := make(map[string]CheckFunc, len(h.checks))
-	for k, v := range h.checks {
-		checks[k] = v
-	}
+	maps.Copy(checks, h.checks)
 	h.mu.RUnlock()
 
 	response := HealthResponse{
@@ -208,7 +207,7 @@ func (h *HealthCheck) ReadinessHandler() http.Handler {
 			w.WriteHeader(http.StatusOK)
 		}
 
-		if err := json.NewEncoder(w).Encode(map[string]interface{}{
+		if err := json.NewEncoder(w).Encode(map[string]any{
 			"status": response.Status,
 			"ready":  response.Status != HealthStatusUnhealthy,
 		}); err != nil {

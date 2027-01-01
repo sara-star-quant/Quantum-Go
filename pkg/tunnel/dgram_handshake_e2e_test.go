@@ -620,7 +620,7 @@ func TestRecentHelloCacheExpiresAndBounds(t *testing.T) {
 	if r.wasEstablished("a", []byte("hello"), now.Add(recentHelloTTL+time.Second)) {
 		t.Fatal("expired hello still matched")
 	}
-	for i := 0; i < maxRecentHellos+10; i++ {
+	for i := range maxRecentHellos + 10 {
 		r.noteEstablished("s", []byte{byte(i), byte(i >> 8)}, now)
 	}
 	if len(r.recentHellos) > maxRecentHellos {
@@ -633,7 +633,7 @@ func TestRecentHelloCacheExpiresAndBounds(t *testing.T) {
 // the session as the receive loop reads it; under the race detector an unsynchronized
 // field would be reported here.
 func TestDgramSessionPublishIsRaceFree(t *testing.T) {
-	for i := 0; i < 20; i++ {
+	for i := range 20 {
 		connA, connB := memPipe(uint64(i)+1, 0, 0, 0)
 		epA := mustEndpoint(t, connA)
 		epB := mustEndpoint(t, connB)
@@ -651,7 +651,7 @@ func TestDgramSessionPublishIsRaceFree(t *testing.T) {
 		}
 		// The client is keyed one round trip before the server verifies ClientFinished,
 		// so these sends race the server publishing its session.
-		for j := 0; j < 8; j++ {
+		for range 8 {
 			_ = client.Send([]byte("early"))
 		}
 		accepted := make(chan struct{})

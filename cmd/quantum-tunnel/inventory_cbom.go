@@ -69,8 +69,6 @@ type cdxCipherSuite struct {
 	Algorithms []string `json:"algorithms,omitempty"`
 }
 
-func ptr(n int) *int { return &n }
-
 func platformName() string {
 	switch runtime.GOARCH {
 	case "amd64":
@@ -96,11 +94,11 @@ func algorithm(ref, name, primitive string, a cdxAlgorithm) cdxComponent {
 // Algorithm components by reference, and the references behind each built-in suite and AEAD.
 var cdxAlgorithms = map[string]cdxComponent{
 	"alg:ml-kem-1024": algorithm("alg:ml-kem-1024", "ML-KEM-1024", "kem", cdxAlgorithm{
-		ParameterSetIdentifier: "1024", NISTQuantumSecurityLevel: ptr(5), CryptoFunctions: []string{"keygen", "encapsulate", "decapsulate"}}),
+		ParameterSetIdentifier: "1024", NISTQuantumSecurityLevel: new(5), CryptoFunctions: []string{"keygen", "encapsulate", "decapsulate"}}),
 	"alg:ml-kem-768": algorithm("alg:ml-kem-768", "ML-KEM-768", "kem", cdxAlgorithm{
-		ParameterSetIdentifier: "768", NISTQuantumSecurityLevel: ptr(3), CryptoFunctions: []string{"keygen", "encapsulate", "decapsulate"}}),
+		ParameterSetIdentifier: "768", NISTQuantumSecurityLevel: new(3), CryptoFunctions: []string{"keygen", "encapsulate", "decapsulate"}}),
 	"alg:x25519": algorithm("alg:x25519", "X25519", "key-agree", cdxAlgorithm{
-		Curve: "curve25519", ClassicalSecurityLevel: ptr(128), CryptoFunctions: []string{"keygen", "keyderive"}}),
+		Curve: "curve25519", ClassicalSecurityLevel: new(128), CryptoFunctions: []string{"keygen", "keyderive"}}),
 	"alg:shake-256": algorithm("alg:shake-256", "SHAKE-256", "xof", cdxAlgorithm{
 		ParameterSetIdentifier: "256", CryptoFunctions: []string{"digest"}}),
 	"alg:sha3-256": algorithm("alg:sha3-256", "SHA3-256", "hash", cdxAlgorithm{
@@ -110,9 +108,9 @@ var cdxAlgorithms = map[string]cdxComponent{
 	"alg:x-wing": algorithm("alg:x-wing", "X-Wing combiner", "combiner", cdxAlgorithm{
 		CryptoFunctions: []string{"keyderive"}}),
 	"alg:aes-256-gcm": algorithm("alg:aes-256-gcm", "AES-256-GCM", "ae", cdxAlgorithm{
-		ParameterSetIdentifier: "256", Mode: "gcm", ClassicalSecurityLevel: ptr(256), CryptoFunctions: []string{"encrypt", "decrypt", "tag"}}),
+		ParameterSetIdentifier: "256", Mode: "gcm", ClassicalSecurityLevel: new(256), CryptoFunctions: []string{"encrypt", "decrypt", "tag"}}),
 	"alg:chacha20-poly1305": algorithm("alg:chacha20-poly1305", "ChaCha20-Poly1305", "ae", cdxAlgorithm{
-		ClassicalSecurityLevel: ptr(256), CryptoFunctions: []string{"encrypt", "decrypt", "tag"}}),
+		ClassicalSecurityLevel: new(256), CryptoFunctions: []string{"encrypt", "decrypt", "tag"}}),
 }
 
 var cdxSuiteAlgorithms = map[string][]string{

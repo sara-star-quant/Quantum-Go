@@ -461,7 +461,7 @@ func TestAEADNonceCounter(t *testing.T) {
 	}
 
 	// Encrypt multiple messages
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		_, err := aead.Seal([]byte("test"), nil)
 		if err != nil {
 			t.Fatalf("Seal failed: %v", err)

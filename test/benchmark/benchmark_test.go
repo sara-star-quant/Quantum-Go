@@ -342,7 +342,7 @@ func BenchmarkSessionDecrypt(b *testing.B) {
 	ciphertexts := make([][]byte, 1000)
 	seqs := make([]uint64, 1000)
 
-	for i := 0; i < 1000; i++ {
+	for i := range 1000 {
 		ciphertexts[i], seqs[i], _ = initiator.Encrypt(plaintext)
 	}
 

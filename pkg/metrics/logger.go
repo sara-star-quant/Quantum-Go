@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"sort"
 	"strings"
@@ -75,7 +76,7 @@ type Logger struct {
 }
 
 // Fields represents structured log fields.
-type Fields map[string]interface{}
+type Fields map[string]any
 
 // Format specifies the log output format.
 type Format int
@@ -143,12 +144,8 @@ func NewLogger(opts ...LoggerOption) *Logger {
 // With returns a new logger with additional fields.
 func (l *Logger) With(fields Fields) *Logger {
 	newFields := make(Fields, len(l.fields)+len(fields))
-	for k, v := range l.fields {
-		newFields[k] = v
-	}
-	for k, v := range fields {
-		newFields[k] = v
-	}
+	maps.Copy(newFields, l.fields)
+	maps.Copy(newFields, fields)
 	return &Logger{
 		out:      l.out,
 		level:    l.level,
@@ -210,13 +207,9 @@ func (l *Logger) log(level Level, msg string, extraFields ...Fields) {
 
 	// Merge fields
 	allFields := make(Fields, len(l.fields))
-	for k, v := range l.fields {
-		allFields[k] = v
-	}
+	maps.Copy(allFields, l.fields)
 	for _, f := range extraFields {
-		for k, v := range f {
-			allFields[k] = v
-		}
+		maps.Copy(allFields, f)
 	}
 
 	l.mu.Lock()
@@ -231,16 +224,14 @@ func (l *Logger) log(level Level, msg string, extraFields ...Fields) {
 
 // writeJSON writes a log entry in JSON format.
 func (l *Logger) writeJSON(level Level, msg string, fields Fields) {
-	entry := make(map[string]interface{}, len(fields)+4)
+	entry := make(map[string]any, len(fields)+4)
 	entry["time"] = l.timeFunc().Format(time.RFC3339Nano)
 	entry["level"] = level.String()
 	entry["msg"] = msg
 	if l.name != "" {
 		entry["logger"] = l.name
 	}
-	for k, v := range fields {
-		entry[k] = v
-	}
+	maps.Copy(entry, fields)
 
 	data, err := json.Marshal(entry)
 	if err != nil {

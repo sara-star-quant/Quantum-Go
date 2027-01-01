@@ -28,7 +28,7 @@ func TestDatagramInboxDropIsCounted(t *testing.T) {
 
 	// Wait for the receive loop to go quiet: two equal readings 100 ms apart.
 	last := int64(-1)
-	for i := 0; i < 100; i++ {
+	for range 100 {
 		cur := sess.PacketsRecv.Load()
 		if cur == last {
 			break

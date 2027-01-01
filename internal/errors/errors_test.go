@@ -204,13 +204,11 @@ func TestMixedErrorTypes(t *testing.T) {
 	protocolErr := NewProtocolError("handshake", cryptoErr)
 
 	// Should be able to unwrap to both types
-	var ce *CryptoError
-	if !errors.As(protocolErr, &ce) {
+	if _, ok := errors.AsType[*CryptoError](protocolErr); !ok {
 		t.Error("Should be able to extract CryptoError from ProtocolError wrapper")
 	}
 
-	var pe *ProtocolError
-	if !errors.As(protocolErr, &pe) {
+	if _, ok := errors.AsType[*ProtocolError](protocolErr); !ok {
 		t.Error("Should be able to extract ProtocolError")
 	}
 

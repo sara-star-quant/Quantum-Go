@@ -73,7 +73,7 @@ func TestSimpleTracerAttributes(t *testing.T) {
 	tracer := NewSimpleTracer()
 	ctx := context.Background()
 
-	attrs := map[string]interface{}{
+	attrs := map[string]any{
 		"session_id": "abc123",
 		"bytes":      1024,
 	}
@@ -253,9 +253,9 @@ func TestSimpleTracerConcurrency(t *testing.T) {
 	ctx := context.Background()
 
 	done := make(chan bool)
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		go func() {
-			for j := 0; j < 100; j++ {
+			for range 100 {
 				_, end := tracer.StartSpan(ctx, "concurrent-span")
 				time.Sleep(time.Microsecond)
 				end(nil)
@@ -264,7 +264,7 @@ func TestSimpleTracerConcurrency(t *testing.T) {
 		}()
 	}
 
-	for i := 0; i < 10; i++ {
+	for range 10 {
 		<-done
 	}
 

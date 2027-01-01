@@ -385,7 +385,7 @@ func TestStreamHandshakeThroughTamperingProxy(t *testing.T) {
 // the dial must resolve, and any data that arrives must be intact.
 func TestDatagramHandshakeThroughTamperingProxy(t *testing.T) {
 	for _, toServer := range []bool{true, false} {
-		for idx := 0; idx < 3; idx++ {
+		for idx := range 3 {
 			for _, pos := range []int{0, 60} {
 				name := "server-to-client"
 				if toServer {

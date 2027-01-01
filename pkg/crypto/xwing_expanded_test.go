@@ -23,14 +23,12 @@ func TestXWingKeyPairDecapsulate(t *testing.T) {
 	}
 	var wg sync.WaitGroup
 	for range 8 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			got, err := kp.Decapsulate(ct)
 			if err != nil || !bytes.Equal(got, want) {
 				t.Errorf("held key disagrees: %v", err)
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	if _, err := kp.Decapsulate(ct[:1]); err == nil {

@@ -95,7 +95,7 @@ func TestReassembler_GlobalSourceCap(t *testing.T) {
 	data := []byte("ab")
 
 	// Fill the global cap with distinct sources, each holding an open message.
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		src := "src" + string(rune('A'+i))
 		if _, done, err := r.Add(src, frag(1, 0, 10, data), data); err != nil || done {
 			t.Fatalf("source %s: done=%v err=%v", src, done, err)

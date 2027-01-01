@@ -99,13 +99,13 @@ func BenchmarkDatagramEndToEnd(b *testing.B) {
 	for range window {
 		credits <- struct{}{}
 	}
-	var received int64
+	var received atomic.Int64
 	stopDrain := make(chan struct{})
 	go func() {
 		for {
 			select {
 			case <-server.recvCh:
-				atomic.AddInt64(&received, 1)
+				received.Add(1)
 				select {
 				case credits <- struct{}{}:
 				case <-stopDrain:
@@ -133,7 +133,7 @@ func BenchmarkDatagramEndToEnd(b *testing.B) {
 
 	// Every datagram except the at-most-window still in flight must have been
 	// delivered; a larger shortfall means silent drops were inflating the rate.
-	if got := atomic.LoadInt64(&received); got < int64(b.N)-window {
+	if got := received.Load(); got < int64(b.N)-window {
 		b.Fatalf("delivered %d of %d datagrams: drops are inflating the throughput number", got, b.N)
 	}
 	if d := server.getSession().InboxDropped.Load(); d != 0 {
@@ -165,13 +165,13 @@ func BenchmarkDatagramEndToEndBatch(b *testing.B) {
 			for range window {
 				credits <- struct{}{}
 			}
-			var received int64
+			var received atomic.Int64
 			stopDrain := make(chan struct{})
 			go func() {
 				for {
 					select {
 					case <-server.recvCh:
-						atomic.AddInt64(&received, 1)
+						received.Add(1)
 						select {
 						case credits <- struct{}{}:
 						case <-stopDrain:
@@ -198,7 +198,7 @@ func BenchmarkDatagramEndToEndBatch(b *testing.B) {
 			}
 			b.StopTimer()
 			close(stopDrain)
-			if got := atomic.LoadInt64(&received); got < int64(b.N)*batch-window {
+			if got := received.Load(); got < int64(b.N)*batch-window {
 				b.Fatalf("delivered %d of %d datagrams: drops are inflating the throughput number", got, int64(b.N)*batch)
 			}
 			if d := server.getSession().InboxDropped.Load(); d != 0 {
@@ -333,7 +333,7 @@ func runFlowGoodput(b *testing.B, clients []*DatagramConn, servers []*datagramSe
 	flows := len(clients)
 	payload := make([]byte, constants.DatagramMaxDataPayload)
 	const window = 16 // per-flow in-flight bound; well below dataInboxCap
-	var received int64
+	var received atomic.Int64
 	stopDrain := make(chan struct{})
 	var drainWG sync.WaitGroup
 
@@ -350,13 +350,11 @@ func runFlowGoodput(b *testing.B, clients []*DatagramConn, servers []*datagramSe
 	// its flow (non-blocking - the window cap means the channel can be full).
 	for i := range servers {
 		srv, cr := servers[i], credits[i]
-		drainWG.Add(1)
-		go func() {
-			defer drainWG.Done()
+		drainWG.Go(func() {
 			for {
 				select {
 				case <-srv.recvCh:
-					atomic.AddInt64(&received, 1)
+					received.Add(1)
 					select {
 					case cr <- struct{}{}:
 					default:
@@ -367,7 +365,7 @@ func runFlowGoodput(b *testing.B, clients []*DatagramConn, servers []*datagramSe
 					return
 				}
 			}
-		}()
+		})
 	}
 
 	// Watchdog: restore a credit per flow every 100ms so a kernel-dropped datagram
@@ -408,9 +406,7 @@ func runFlowGoodput(b *testing.B, clients []*DatagramConn, servers []*datagramSe
 			count = b.N - per*(flows-1) // remainder on the last flow
 		}
 		c, cr := clients[i], credits[i]
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for range count {
 				<-cr
 				if err := c.Send(payload); err != nil {
@@ -418,7 +414,7 @@ func runFlowGoodput(b *testing.B, clients []*DatagramConn, servers []*datagramSe
 					return
 				}
 			}
-		}()
+		})
 	}
 	wg.Wait()
 	elapsed := b.Elapsed()
@@ -430,7 +426,7 @@ func runFlowGoodput(b *testing.B, clients []*DatagramConn, servers []*datagramSe
 		b.Fatalf("send: %v", err)
 	}
 	if secs := elapsed.Seconds(); secs > 0 {
-		got := atomic.LoadInt64(&received)
+		got := received.Load()
 		b.ReportMetric(float64(got*int64(len(payload)))/secs/1e6, "recv-MB/s")
 	}
 }

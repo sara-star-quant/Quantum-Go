@@ -2,6 +2,7 @@ package tunnel
 
 import (
 	"bytes"
+	"slices"
 	"testing"
 	"time"
 
@@ -33,11 +34,11 @@ func TestFragmentHandshake_RoundTrip(t *testing.T) {
 	r := NewReassembler(4, 8192, time.Second)
 	var out []byte
 	var done bool
-	for i := len(frames) - 1; i >= 0; i-- {
-		if len(frames[i]) > constants.DatagramMTU {
-			t.Fatalf("frame %d is %d bytes, over MTU %d", i, len(frames[i]), constants.DatagramMTU)
+	for i, frame := range slices.Backward(frames) {
+		if len(frame) > constants.DatagramMTU {
+			t.Fatalf("frame %d is %d bytes, over MTU %d", i, len(frame), constants.DatagramMTU)
 		}
-		h, frag, perr := protocol.ParseDatagramHandshake(frames[i])
+		h, frag, perr := protocol.ParseDatagramHandshake(frame)
 		if perr != nil {
 			t.Fatalf("frame %d parse: %v", i, perr)
 		}

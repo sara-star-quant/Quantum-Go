@@ -12,7 +12,7 @@ import (
 // on a ciphertext made with fixed coins, so the production path stays byte-compatible with
 // the independent implementation that makes the conformance vectors.
 func TestMLKEMStdlibMatchesCircl(t *testing.T) {
-	for i := 0; i < 8; i++ {
+	for i := range 8 {
 		seed := make([]byte, 64)
 		for j := range seed {
 			seed[j] = byte(i*37 + j)

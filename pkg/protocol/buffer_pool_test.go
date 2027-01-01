@@ -81,7 +81,7 @@ func TestBufferPool(t *testing.T) {
 
 	t.Run("Reuse", func(t *testing.T) {
 		// Get and put multiple times
-		for i := 0; i < 100; i++ {
+		for i := range 100 {
 			buf := pool.Get(500)
 			if len(buf) != 500 {
 				t.Errorf("iteration %d: buffer length = %d, want 500", i, len(buf))

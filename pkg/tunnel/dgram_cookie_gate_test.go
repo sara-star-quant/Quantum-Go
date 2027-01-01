@@ -132,7 +132,7 @@ func TestCookieGateDropsSpoofedFlood(t *testing.T) {
 
 	// Many distinct spoofed sources, each a full first-fragment ClientHello with a
 	// forged nonzero RecvIndex (the bypass attempt) and no cookie.
-	for i := 0; i < 50; i++ {
+	for i := range 50 {
 		src := &net.UDPAddr{IP: net.IPv4(198, 51, 100, byte(i)), Port: 1234}
 		frame := clientHelloFrame(t, uint32(i+1), uint32(0xdead0000+i), 1000, 1600, nil)
 		if err := e.routeDatagram(src, frame); err != nil {

@@ -7,7 +7,7 @@ import (
 
 func TestDatagramReplayWindow_InOrder(t *testing.T) {
 	w := NewDatagramReplayWindow()
-	for seq := uint64(0); seq < 10000; seq++ {
+	for seq := range uint64(10000) {
 		if !w.Check(seq) {
 			t.Fatalf("in-order seq %d rejected", seq)
 		}

@@ -1,5 +1,4 @@
 //go:build fips
-// +build fips
 
 // Package protocol defines the wire protocol for the CH-KEM tunnel.
 //

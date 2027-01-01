@@ -275,7 +275,7 @@ func TestCHKEMDeterministicSharedSecret(t *testing.T) {
 	}
 
 	// Decapsulate the same ciphertext multiple times
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		ssDec, err := chkem.Decapsulate(ct, recipientKP, chkem.RoleInitiator)
 		if err != nil {
 			t.Fatalf("Decapsulate %d failed: %v", i, err)

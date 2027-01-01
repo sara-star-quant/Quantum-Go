@@ -140,7 +140,7 @@ func TestStreamReceiveAllocations(t *testing.T) {
 	// Replay protection rejects a repeated sequence number and the receiver requires each
 	// number in turn, so measure one fresh frame per run, starting at number 0.
 	frames := make([][]byte, 0, 8192)
-	for i := 0; i < 8192; i++ {
+	for range 8192 {
 		f, _, _ := tx.encryptFrameTo(nil, make([]byte, 1400), nil)
 		frames = append(frames, f)
 	}
@@ -193,7 +193,7 @@ func TestObserverAddsNoAllocationsToTheStreamDataPath(t *testing.T) {
 	tx.SetObserver(quietObserver{})
 	rx.SetObserver(quietObserver{})
 	frames := make([][]byte, 0, 8192)
-	for i := 0; i < 8192; i++ {
+	for range 8192 {
 		f, _, err := tx.encryptFrameTo(nil, payload, nil)
 		if err != nil {
 			t.Fatal(err)
