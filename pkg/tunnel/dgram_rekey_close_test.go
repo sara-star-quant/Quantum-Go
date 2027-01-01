@@ -30,3 +30,20 @@ func TestCloseDuringRekeyDoesNotTouchTheKeyInUse(t *testing.T) {
 		_ = b.Close()
 	}
 }
+
+// The same guarantee without timing: while the key is in use, releasing it waits.
+func TestClearPendingRekeyWaitsForTheKeyInUse(t *testing.T) {
+	ds := &datagramSession{closed: make(chan struct{})}
+	p := newPending(t)
+	ds.setPendingRekey(p)
+	p.use.Lock()
+	cleared := make(chan struct{})
+	go func() { defer close(cleared); ds.clearPendingRekey() }()
+	select {
+	case <-cleared:
+		t.Fatal("cleared a key pair that was in use")
+	case <-time.After(50 * time.Millisecond):
+	}
+	p.use.Unlock()
+	<-cleared
+}
