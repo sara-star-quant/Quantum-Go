@@ -1,0 +1,54 @@
+name: Kubernetes sidecar
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'cmd/**'
+      - 'pkg/**'
+      - 'internal/**'
+      - 'go.mod'
+      - 'Dockerfile'
+      - 'examples/k8s/**'
+      - '.github/workflows/kubernetes.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'cmd/**'
+      - 'pkg/**'
+      - 'internal/**'
+      - 'go.mod'
+      - 'Dockerfile'
+      - 'examples/k8s/**'
+      - '.github/workflows/kubernetes.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  sidecar:
+    name: Sidecar in a kind cluster
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.x'
+          cache: false # the tool build stays out of the cache the other jobs restore
+
+      # The Go checksum database verifies the module, so the version is the pin.
+      - name: Install kind
+        run: go install sigs.k8s.io/kind@v0.33.0
+
+      - name: Create the cluster
+        run: kind create cluster --image kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+
+      - name: Build and load the image
+        run: |
+          docker build --build-arg VERSION=0.0.0-ci -t quantum-go:kind .
+          kind load docker-image quantum-go:kind
+
+      - name: Run the sidecar test
+        run: examples/k8s/test.sh

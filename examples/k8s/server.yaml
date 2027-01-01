@@ -1,0 +1,71 @@
+# A plaintext service that only the pod can reach, published through the tunnel.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pq-server
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: pq-server }
+  template:
+    metadata:
+      labels: { app: pq-server }
+    spec:
+      # Longer than the app's own shutdown plus --drain-timeout.
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        fsGroup: 1000 # the image runs as uid 1000
+      initContainers:
+        # A native sidecar (Kubernetes 1.29 and later): it is ready before the app starts and
+        # stops after the app has stopped.
+        - name: pq-forward
+          image: quantum-go:kind # replace with your build of the repository's Dockerfile
+          restartPolicy: Always
+          args: ["forward", "--serve", "0.0.0.0:9000", "--upstream", "127.0.0.1:8080", "--psk-file", "/secrets/psk.hex",
+                 "--metrics-addr", "$(POD_IP):9100", "--drain-timeout", "30s"]
+          env:
+            # The kubelet cannot reach a loopback address, and a wildcard one is refused.
+            - name: POD_IP
+              valueFrom: { fieldRef: { fieldPath: status.podIP } }
+          startupProbe:
+            httpGet: { path: /readyz, port: 9100 }
+            periodSeconds: 1
+          readinessProbe:
+            httpGet: { path: /readyz, port: 9100 }
+          livenessProbe:
+            httpGet: { path: /healthz, port: 9100 }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: psk, mountPath: /secrets, readOnly: true }
+      containers:
+        # Stands in for your service: it answers each connection over 15 seconds.
+        - name: service
+          image: alpine@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+          command:
+            - sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              nc -lk -s 127.0.0.1 -p 8080 -e sh -c 'for i in $(seq 1 15); do echo $i; sleep 1; done; echo END' &
+              wait
+          # Keeps serving while open requests finish, as a real service does on shutdown.
+          lifecycle:
+            preStop:
+              exec: { command: [sleep, "20"] }
+      volumes:
+        - name: psk
+          # The forwarder refuses a key file that others can read. fsGroup gives it group access.
+          secret: { secretName: pq-psk, defaultMode: 0440 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pq-server
+spec:
+  selector: { app: pq-server }
+  ports:
+    - { port: 9000, targetPort: 9000 }

@@ -83,25 +83,24 @@ A key file is refused when its group can write it or when others can touch it. U
 
 - **HTTP and gRPC:** point the client at `127.0.0.1:8080`. For gRPC use plaintext credentials on that local hop (`insecure.NewCredentials()`), or keep TLS inside the tunnel if you also want end-to-end certificates; the forwarders pass TLS bytes through unchanged.
 - **PostgreSQL:** connect to `127.0.0.1:5432` with `sslmode=disable` on the local hop, or keep TLS inside.
-- **Kubernetes sidecar** (an illustration; not tested in a cluster, and the image does not allow anonymous pulls yet, so build it from the repository and push it to your own registry):
+- **Kubernetes sidecar:** see below.
 
-  ```yaml
-  spec:
-    securityContext:
-      fsGroup: 1000            # the image runs as uid 1000
-    containers:
-      - name: app
-        image: your-app        # talks to 127.0.0.1:8080, unchanged
-      - name: pq-forward
-        image: ghcr.io/sara-star-quant/quantum-go:<version>
-        args: ["forward", "--listen", "127.0.0.1:8080",
-               "--connect", "pq-server.example.com:9000", "--psk-file", "/secrets/psk.hex"]
-        volumeMounts:
-          - { name: psk, mountPath: /secrets, readOnly: true }
-    volumes:
-      - name: psk
-        secret: { secretName: pq-psk, defaultMode: 0440 }
-  ```
+## Kubernetes sidecar
+
+[examples/k8s](../../examples/k8s) holds a server and a client, each with the forwarder as a native sidecar (Kubernetes 1.29 and later). CI runs both in a `kind` cluster. The image does not allow anonymous pulls yet, so build it from the repository, push it to your own registry and change the `image` lines.
+
+Create the key once, then apply both files:
+
+```sh
+kubectl create secret generic pq-psk --from-literal=psk.hex="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+kubectl apply -f examples/k8s/server.yaml -f examples/k8s/client.yaml
+```
+
+- **Key file mode.** `defaultMode: 0440` with `fsGroup: 1000`. The Secret default, 0644, is refused because others can read it.
+- **Probes.** The kubelet cannot reach loopback, so `--metrics-addr` takes the pod address from the downward API. That port is then reachable inside the cluster: restrict it with a NetworkPolicy. An IPv6 pod address needs brackets.
+- **Start and stop order.** The sidecar is ready before the application starts and stops after it. Keep `terminationGracePeriodSeconds` above the application's own shutdown time plus `--drain-timeout`.
+- **Rotating the key.** Updating the Secret alone changes nothing: the image has no shell to send SIGHUP. Run `kubectl rollout restart` on both sides. To avoid refused clients, follow the two-identity steps under [Rotating keys](#rotating-keys) with a restart in place of each reload.
+- **Per-address limit.** `--max-conns-per-ip` counts the address the server sees. If a load balancer or NAT puts many clients behind one address, raise it.
 
 ## Behavior and limits
 

@@ -1,0 +1,52 @@
+# An application that talks plain TCP to 127.0.0.1:8080. The bytes cross the cluster in the tunnel.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pq-client
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: pq-client }
+  template:
+    metadata:
+      labels: { app: pq-client }
+    spec:
+      # Longer than the app's own shutdown plus --drain-timeout.
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        fsGroup: 1000 # the image runs as uid 1000
+      initContainers:
+        # A native sidecar (Kubernetes 1.29 and later): it is ready before the app starts and
+        # stops after the app has stopped.
+        - name: pq-forward
+          image: quantum-go:kind # replace with your build of the repository's Dockerfile
+          restartPolicy: Always
+          args: ["forward", "--listen", "127.0.0.1:8080", "--connect", "pq-server:9000", "--psk-file", "/secrets/psk.hex",
+                 "--metrics-addr", "$(POD_IP):9100", "--drain-timeout", "30s"]
+          env:
+            # The kubelet cannot reach a loopback address, and a wildcard one is refused.
+            - name: POD_IP
+              valueFrom: { fieldRef: { fieldPath: status.podIP } }
+          startupProbe:
+            httpGet: { path: /readyz, port: 9100 }
+            periodSeconds: 1
+          readinessProbe:
+            httpGet: { path: /readyz, port: 9100 }
+          livenessProbe:
+            httpGet: { path: /healthz, port: 9100 }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: psk, mountPath: /secrets, readOnly: true }
+      containers:
+        # Stands in for your application.
+        - name: app
+          image: alpine@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+          command: [sh, -c, "trap 'exit 0' TERM; sleep infinity & wait"]
+      volumes:
+        - name: psk
+          # The forwarder refuses a key file that others can read. fsGroup gives it group access.
+          secret: { secretName: pq-psk, defaultMode: 0440 }

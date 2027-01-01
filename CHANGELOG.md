@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased][]
 
+### Docs
+
+- `examples/k8s` runs forward mode as a Kubernetes sidecar, and CI tests it in a `kind` cluster. `docs/usage/FORWARD.md` covers probes, key rotation and shutdown there.
+
 ### Added
 
 - `tunnel.Client` and `tunnel.NewServer` run a handshake over a connection the caller already holds. The server applies the listener's rate limits, handshake cap and `Authorize` hook.
