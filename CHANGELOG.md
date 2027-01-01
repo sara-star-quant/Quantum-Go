@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased][]
 
+### Added
+
+- `tunnel.Client` and `tunnel.NewServer` run a handshake over a connection the caller already holds. The server applies the listener's rate limits, handshake cap and `Authorize` hook.
+
 ### Fixed
 
 - `Close` on a stream tunnel wakes a `Receive` that has not reached the socket yet. Before, that call could stay blocked for up to 30 seconds while the closed socket waited for its peer.

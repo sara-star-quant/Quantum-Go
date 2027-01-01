@@ -1414,26 +1414,54 @@ func (l *Listener) startAcceptLoop() {
 	l.results = make(chan acceptResult, 64)
 	l.stopped = make(chan struct{})
 	l.closing = make(chan struct{})
+	if l.startErr = l.prepare(); l.startErr == nil {
+		go l.acceptLoop()
+	}
+}
+
+// prepare makes the handshake slots and checks the configuration once. The client-only
+// KEMSuite is not a responder's concern.
+func (l *Listener) prepare() error {
 	limit := l.config.MaxPendingHandshakes
 	if limit <= 0 {
 		limit = maxPendingHandshakes
 	}
 	l.pending = make(chan struct{}, limit)
 	l.authorizing = make(chan struct{}, limit)
-	// The listener's own policy is checked once; the client-only KEMSuite is not its concern.
 	if err := kemPolicy(l.config.AllowedKEMSuites).validate(); err != nil {
-		l.startErr = err
-		return
+		return err
 	}
 	if err := l.config.checkAuth(true); err != nil {
-		l.startErr = err
-		return
+		return err
 	}
-	if err := l.checkKeys(); err != nil {
-		l.startErr = err
-		return
+	return l.checkKeys()
+}
+
+// admit takes a handshake slot for conn, or closes conn and reports false when none is free.
+func (l *Listener) admit(conn net.Conn) bool {
+	select {
+	case l.pending <- struct{}{}:
+		if load := l.loadObserver(); load != nil {
+			load.OnHandshakeStarted()
+		}
+		return true
+	default:
+		remoteIP := extractRemoteIP(conn)
+		_ = conn.Close() // too many connections in flight: shed load, then tell the observer
+		if load := l.loadObserver(); load != nil {
+			load.OnHandshakeShed(remoteIP)
+		}
+		return false
 	}
-	go l.acceptLoop()
+}
+
+// release frees the slot admit took. It reports first, so an observer's gauge never exceeds
+// the limit.
+func (l *Listener) release() {
+	if load := l.loadObserver(); load != nil {
+		load.OnHandshakeFinished()
+	}
+	<-l.pending
 }
 
 // loadObserver returns the configured observer when it also reports handshake load, else nil.
@@ -1466,27 +1494,13 @@ func (l *Listener) acceptLoop() {
 			return
 		}
 		delay = 0
-		select {
-		case l.pending <- struct{}{}:
-			if load := l.loadObserver(); load != nil {
-				load.OnHandshakeStarted()
-			}
-		default:
-			remoteIP := extractRemoteIP(conn)
-			_ = conn.Close() // too many connections in flight: shed load, then tell the observer
-			if load := l.loadObserver(); load != nil {
-				load.OnHandshakeShed(remoteIP)
-			}
+		if !l.admit(conn) {
 			continue
 		}
 		go func() {
 			t, err := l.handshakeConn(conn)
 			l.deliver(acceptResult{tunnel: t, err: err})
-			// Report before freeing the slot, so an observer's gauge never exceeds the limit.
-			if load := l.loadObserver(); load != nil {
-				load.OnHandshakeFinished()
-			}
-			<-l.pending
+			l.release()
 		}()
 	}
 }
