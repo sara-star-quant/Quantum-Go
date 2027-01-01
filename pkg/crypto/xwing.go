@@ -18,6 +18,8 @@ import (
 type XWingKeyPair struct {
 	privateSeed []byte
 	publicKey   []byte
+	// expanded saves re-deriving the key from the seed on every decapsulation.
+	expanded *xwing.PrivateKey
 }
 
 // GenerateXWingKeyPair generates a fresh X-Wing key pair from system randomness.
@@ -35,8 +37,29 @@ func NewXWingKeyPairFromSeed(seed []byte) (*XWingKeyPair, error) {
 	if len(seed) != xwing.SeedSize {
 		return nil, qerrors.ErrInvalidKeySize
 	}
-	sk, pk := xwing.DeriveKeyPairPacked(seed)
-	return &XWingKeyPair{privateSeed: sk, publicKey: pk}, nil
+	sk, pk := xwing.DeriveKeyPair(seed)
+	kp := &XWingKeyPair{
+		privateSeed: make([]byte, xwing.PrivateKeySize),
+		publicKey:   make([]byte, xwing.PublicKeySize),
+		expanded:    sk,
+	}
+	sk.Pack(kp.privateSeed)
+	pk.Pack(kp.publicKey)
+	return kp, nil
+}
+
+// Decapsulate recovers the shared secret using the expanded key held by the pair.
+func (kp *XWingKeyPair) Decapsulate(ciphertext []byte) ([]byte, error) {
+	sk := kp.expanded // read once: Zeroize clears the field
+	if sk == nil {
+		return nil, qerrors.ErrInvalidPrivateKey
+	}
+	if len(ciphertext) != constants.XWingCiphertextSize {
+		return nil, qerrors.ErrInvalidCiphertext
+	}
+	ss := make([]byte, xwing.SharedKeySize)
+	sk.DecapsulateTo(ss, ciphertext)
+	return ss, nil
 }
 
 // PublicKeyBytes returns the packed public key.
@@ -53,8 +76,10 @@ func (kp *XWingKeyPair) SeedBytes() []byte {
 	return out
 }
 
-// Zeroize erases the private seed.
+// Zeroize erases the private seed and releases the expanded key. The expanded key is not
+// overwritten in place: a decapsulation may still be using it.
 func (kp *XWingKeyPair) Zeroize() {
+	kp.expanded = nil
 	Zeroize(kp.privateSeed)
 	kp.privateSeed = nil
 	kp.publicKey = nil

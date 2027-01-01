@@ -73,9 +73,7 @@ func (xwingSuite) Decapsulate(ct *Ciphertext, kp *KeyPair, _ Role) ([]byte, erro
 	if !ok {
 		return nil, qerrors.ErrInvalidPrivateKey
 	}
-	seed := xkp.SeedBytes()
-	defer crypto.Zeroize(seed)
-	return crypto.XWingDecapsulate(seed, ct.raw)
+	return xkp.Decapsulate(ct.raw)
 }
 
 func (xwingSuite) ParsePublicKey(data []byte) (*PublicKey, error) {
