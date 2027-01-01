@@ -11,13 +11,18 @@ import (
 // ship with models that were never re-run.
 func TestFormalDocsMatchCurrentVersion(t *testing.T) {
 	want := "Protocol version verified: " + Current.String()
-	for _, f := range []string{"../../docs/formal/verify.sh", "../../docs/formal/RESULTS.txt"} {
+	readme := "for protocol version " + Current.String() + "."
+	for _, f := range []string{"../../docs/formal/verify.sh", "../../docs/formal/RESULTS.txt", "../../docs/formal/README.md"} {
 		b, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatalf("read %s: %v", f, err)
 		}
-		if !strings.Contains(string(b), want) {
-			t.Errorf("%s does not contain %q: re-run docs/formal/verify.sh for the new protocol version", f, want)
+		w := want
+		if strings.HasSuffix(f, ".md") {
+			w = readme
+		}
+		if !strings.Contains(string(b), w) {
+			t.Errorf("%s does not contain %q: re-run docs/formal/verify.sh for the new protocol version", f, w)
 		}
 	}
 }

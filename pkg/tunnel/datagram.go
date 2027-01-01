@@ -1221,7 +1221,8 @@ func (e *DatagramEndpoint) routeDatagram(src net.Addr, data []byte) error {
 			return nil
 		}
 		// A server may close before the client publishes its session: hold the CLOSE like early
-		// data, with one slot of its own so that early data cannot crowd it out.
+		// data, with one slot of its own so that early data cannot crowd it out. Forged CLOSE frames
+		// still can, since nothing authenticates before the keys: the idle timeout then ends the session.
 		// A PING or PONG that early means nothing: the sender probes again.
 		if ds.getSession() == nil && (ft != protocol.DatagramFrameClose ||
 			ds.stashEarly(data, src, earlyDatagramCap+1) || ds.getSession() == nil) {
