@@ -12,7 +12,6 @@ import (
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/backoff"
-	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 
 	"github.com/sara-star-quant/quantum-go/grpccreds"
 	"github.com/sara-star-quant/quantum-go/pkg/tunnel"
@@ -109,18 +108,46 @@ func TestConnectTimeoutLeavesNothingBehind(t *testing.T) {
 	counted := &sessions{}
 	cfg := pskConfig()
 	cfg.Observer = counted
-	conn, client := dial(t, ln.Addr().String(), cfg, grpc.WithConnectParams(grpc.ConnectParams{
-		Backoff: backoff.Config{BaseDelay: time.Hour, MaxDelay: time.Hour}, MinConnectTimeout: time.Second}))
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
-	if _, err := client.Check(ctx, &healthpb.HealthCheckRequest{}); err == nil {
-		t.Fatal("a silent server answered")
-	}
+	// gRPC gives an attempt the longer of MinConnectTimeout and the backoff.
+	conn, _ := dial(t, ln.Addr().String(), cfg, grpc.WithConnectParams(grpc.ConnectParams{
+		Backoff:           backoff.Config{BaseDelay: time.Second, Multiplier: 1, MaxDelay: time.Second},
+		MinConnectTimeout: time.Second}))
+	conn.Connect()
+	// The channel stays open, so only the connect deadline can end this session.
+	eventually(t, "the connect deadline did not end the session", func() bool { return counted.ended.Load() > 0 })
 	_ = conn.Close()
 	eventually(t, "a reader goroutine outlived the connection", func() bool { return readers() == 0 })
 	eventually(t, "a client session never ended", func() bool {
-		return counted.started.Load() > 0 && counted.started.Load() == counted.ended.Load()
+		return counted.started.Load() == counted.ended.Load()
 	})
+}
+
+// With no write buffer, gRPC's first write can fail before it has arranged to close the
+// connection, and it then closes only the socket.
+func TestResetDuringSetupLeavesNothingBehind(t *testing.T) {
+	creds, err := grpccreds.NewServer(pskConfig())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := grpc.NewServer(grpc.Creds(creds), grpc.WriteBufferSize(0))
+	go func() { _ = srv.Serve(ln) }()
+	defer srv.Stop()
+	for range 50 {
+		raw, err := net.Dial("tcp", ln.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tunnel.Client(context.Background(), raw, pskConfig()); err != nil {
+			t.Fatal(err)
+		}
+		_ = raw.(*net.TCPConn).SetLinger(0) // reset, so the server's next write fails
+		_ = raw.Close()
+	}
+	eventually(t, "a reader goroutine outlived its connection", func() bool { return readers() == 0 })
 }
 
 func TestUnusablePSKIsRefusedAtStartup(t *testing.T) {

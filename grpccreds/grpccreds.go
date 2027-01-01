@@ -111,7 +111,20 @@ func (c *creds) ServerHandshake(raw net.Conn) (net.Conn, credentials.AuthInfo, e
 		_ = raw.SetDeadline(time.Now().Add(c.config.HandshakeTimeout))
 	}
 	proven := t.Peer().Identity != nil || c.config.RequireStaticAuth
-	return netconn.Wrap(t), authInfo(t, proven), nil
+	return serverConn{netconn.Wrap(t)}, authInfo(t, proven), nil
+}
+
+// serverConn closes itself when a write fails. gRPC's first write can fail before it has
+// arranged to close the connection, and it then closes only the socket, which would leave the
+// receive goroutine and the session behind.
+type serverConn struct{ net.Conn }
+
+func (c serverConn) Write(p []byte) (int, error) {
+	n, err := c.Conn.Write(p)
+	if err != nil {
+		_ = c.Close()
+	}
+	return n, err
 }
 
 func authInfo(t *tunnel.Tunnel, proven bool) AuthInfo {
