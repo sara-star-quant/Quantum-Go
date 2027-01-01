@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- Closing a datagram session while `Rekey` was completing could clear the pending key pair while it was in use, a data race that may crash the process.
+- Closing a datagram session while `Rekey` was completing could clear the pending key pair during decapsulation and crash the process.
 
 ## [0.0.47][] - 2026-12-27
 
