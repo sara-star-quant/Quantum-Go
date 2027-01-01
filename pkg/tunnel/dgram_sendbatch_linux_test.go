@@ -64,7 +64,7 @@ func TestWriteGSOSegmentsOnWire(t *testing.T) {
 	}
 	_ = rx.SetReadDeadline(time.Now().Add(time.Second))
 	buf := make([]byte, 2048)
-	for i := 0; i < count; i++ {
+	for i := range count {
 		n, _, err := rx.ReadFrom(buf)
 		if err != nil {
 			t.Fatalf("segment %d: %v", i, err)

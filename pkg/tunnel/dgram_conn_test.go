@@ -111,7 +111,7 @@ func TestDatagramConnUnderReorderDup(t *testing.T) {
 
 	const n = 50
 	for i := range n {
-		if err := client.Send([]byte(fmt.Sprintf("msg-%03d", i))); err != nil {
+		if err := client.Send(fmt.Appendf(nil, "msg-%03d", i)); err != nil {
 			t.Fatalf("send %d: %v", i, err)
 		}
 	}
@@ -122,7 +122,7 @@ func TestDatagramConnUnderReorderDup(t *testing.T) {
 	// they carry distinct keys and are ignored by the unique-payload accounting.
 	flushes := 0
 	flush := func() {
-		_ = client.Send([]byte(fmt.Sprintf("flush-%d", flushes)))
+		_ = client.Send(fmt.Appendf(nil, "flush-%d", flushes))
 		flushes++
 	}
 	flush()

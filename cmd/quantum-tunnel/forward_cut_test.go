@@ -23,13 +23,13 @@ type cutFixture struct {
 
 func (c *cutFixture) writeClients(t *testing.T) {
 	t.Helper()
-	var s string
+	var s strings.Builder
 	for _, id := range []string{"alice", "bob"} {
 		if k, ok := c.keys[id]; ok {
-			s += fmt.Sprintf("%s %s\n", id, k)
+			fmt.Fprintf(&s, "%s %s\n", id, k)
 		}
 	}
-	if err := os.WriteFile(c.clients, []byte(s), 0o600); err != nil {
+	if err := os.WriteFile(c.clients, []byte(s.String()), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -244,7 +244,7 @@ func TestMultipleClients(t *testing.T) {
 			}
 			defer func() { _ = client.Close() }()
 
-			msg := []byte(fmt.Sprintf("Message from client %d", clientID))
+			msg := fmt.Appendf(nil, "Message from client %d", clientID)
 			if err := client.Send(msg); err != nil {
 				errors <- fmt.Errorf("Client %d send failed: %w", clientID, err)
 			}

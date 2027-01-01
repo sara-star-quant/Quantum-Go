@@ -135,7 +135,7 @@ func (b *linuxBatchIO) recv(dispatch func(src net.Addr, payload []byte)) error {
 	if err != nil {
 		return err
 	}
-	for i := 0; i < n; i++ {
+	for i := range n {
 		m := &b.rmsgs[i]
 		// Borrowed buffers: dispatch must not retain them (see the recv contract in
 		// dgram_batch.go). Each message has its own backing buffer in rmsgs, and the
@@ -162,10 +162,7 @@ func splitSegments(data []byte, segSize int, src net.Addr, dispatch func(net.Add
 		return
 	}
 	for off := 0; off < len(data); off += segSize {
-		end := off + segSize
-		if end > len(data) {
-			end = len(data)
-		}
+		end := min(off+segSize, len(data))
 		dispatch(src, data[off:end])
 	}
 }
