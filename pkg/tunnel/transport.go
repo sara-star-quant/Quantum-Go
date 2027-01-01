@@ -18,7 +18,6 @@ import (
 	"io"
 	"math"
 	"net"
-	"os"
 	"runtime"
 	"sync"
 	"sync/atomic"
@@ -65,6 +64,9 @@ type Transport struct {
 	// sender numbers every record in turn, so a record with any other number was deleted,
 	// reordered or replayed. Owned by the lone receive goroutine.
 	recvNext uint64
+
+	// readMu is held around each read, so a lingering Close can wait for the reader to leave.
+	readMu sync.Mutex
 
 	// Timeouts
 	readTimeout  time.Duration
@@ -597,8 +599,18 @@ func (t *Transport) checkClosed() error {
 
 // readMessage reads and validates a message from the connection.
 func (t *Transport) readMessage() ([]byte, protocol.MessageType, error) {
-	if t.readTimeout > 0 {
+	t.readMu.Lock()
+	defer t.readMu.Unlock()
+	// Close sets closed before it fails the read with a past deadline. Both checks under one
+	// lock keep a reader from moving that deadline or arriving after it.
+	t.closedMu.RLock()
+	closed := t.closed
+	if !closed && t.readTimeout > 0 {
 		_ = t.conn.SetReadDeadline(time.Now().Add(t.readTimeout))
+	}
+	t.closedMu.RUnlock()
+	if closed {
+		return nil, 0, net.ErrClosed
 	}
 	msg, err := t.codec.ReadMessageInto(t.conn, t.readBuf)
 	if err != nil {
@@ -837,7 +849,7 @@ func (t *Transport) Close() error {
 	}
 
 	if halfClosed {
-		closeAfterPeer(t.conn, linger)
+		closeAfterPeer(t.conn, &t.readMu, linger)
 	} else {
 		_ = t.conn.Close()
 	}
@@ -871,19 +883,18 @@ func closeWrite(conn net.Conn) bool {
 // closeAfterPeer discards what the peer still sends and closes when the peer does, or after d.
 // Closing at once would answer a late record with a reset, which drops data the peer has not
 // received yet.
-func closeAfterPeer(conn net.Conn, d time.Duration) {
+func closeAfterPeer(conn net.Conn, reader sync.Locker, d time.Duration) {
 	lingering.Add(1) // ponytail: checked then added, so a burst of closes can pass the cap by its own size
 	// A deadline in the past fails a Receive blocked on this socket, so its caller leaves at once.
 	_ = conn.SetReadDeadline(time.Unix(1, 0))
 	end := time.Now().Add(d)
 	limit := time.AfterFunc(d, func() { _ = conn.Close() })
 	go func() {
-		// The first read queues behind that Receive and fails the same way. The wait then runs
-		// to the bound, replacing any timeout Receive left on the socket.
-		if _, err := io.Copy(io.Discard, conn); errors.Is(err, os.ErrDeadlineExceeded) {
-			_ = conn.SetReadDeadline(end)
-			_, _ = io.Copy(io.Discard, conn)
-		}
+		// Once that Receive is gone the wait runs to the bound.
+		reader.Lock()
+		_ = conn.SetReadDeadline(end)
+		reader.Unlock()
+		_, _ = io.Copy(io.Discard, conn)
 		limit.Stop()
 		_ = conn.Close()
 		lingering.Add(-1)

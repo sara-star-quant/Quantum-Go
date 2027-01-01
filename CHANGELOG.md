@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased][]
 
+### Fixed
+
+- `Close` on a stream tunnel wakes a `Receive` that has not reached the socket yet. Before, that call could stay blocked for up to 30 seconds while the closed socket waited for its peer.
+
 ## [0.0.48][] - 2027-01-01
 
 **Theme:** Security release for datagram tunnels. Upgrade if a program can close a datagram session while it rekeys, which could crash the process. Servers that use X-Wing also do less work per handshake. Wire protocol stays 6.3.
