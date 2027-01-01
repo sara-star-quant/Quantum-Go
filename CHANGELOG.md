@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - X-Wing decapsulation reuses the expanded private key instead of deriving it from the seed on every call.
 
+### Fixed
+
+- Closing a datagram session while `Rekey` was completing could clear the pending key pair while it was in use, a data race that may crash the process.
+
 ## [0.0.47][] - 2026-12-27
 
 **Theme:** Datagram sessions now notice a peer that has gone. `pkg/netconn` also runs `net/http` and other stream code over a tunnel. Check the upgrade notes if a program sends datagrams for a long time or a server builds its key settings at run time. Wire protocol is 6.3 and works with every 6.x peer.

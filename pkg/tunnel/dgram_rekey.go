@@ -283,7 +283,10 @@ func (c *DatagramConn) Rekey() error {
 				rto = c.ep.rtoMax
 			}
 		case resp := <-c.ds.rekeyInbox:
-			if err := s.completeDatagramRekey(epoch, resp, kp); err == nil {
+			p.use.Lock()
+			err := s.completeDatagramRekey(epoch, resp, kp)
+			p.use.Unlock()
+			if err == nil {
 				c.ds.clearPendingRekey()
 				return nil
 			}

@@ -171,6 +171,15 @@ type pendingRekeyInit struct {
 	kp     *chkem.KeyPair
 	epoch  uint8
 	frames [][]byte
+
+	use sync.Mutex // held while kp is in use, so that a close or expiry cannot clear it underneath
+}
+
+// zeroize clears the key pair once no decapsulation is using it.
+func (p *pendingRekeyInit) zeroize() {
+	p.use.Lock()
+	defer p.use.Unlock()
+	p.kp.Zeroize()
 }
 
 // pendingRekeyTTL bounds how long an unanswered init, and the secret key behind it, stays in memory.
@@ -189,7 +198,7 @@ func (ds *datagramSession) pendingRekeyFor(epoch uint8) *pendingRekeyInit {
 		if p.epoch == epoch {
 			return p
 		}
-		p.kp.Zeroize()
+		p.zeroize()
 		ds.rekeyPend = nil
 	}
 	return nil
@@ -203,12 +212,12 @@ func (ds *datagramSession) setPendingRekey(p *pendingRekeyInit) {
 	// secret key on a session that is gone. teardown closes the session before it clears.
 	select {
 	case <-ds.closed:
-		p.kp.Zeroize()
+		p.zeroize()
 		return
 	default:
 	}
 	if ds.rekeyPend != nil && ds.rekeyPend != p {
-		ds.rekeyPend.kp.Zeroize()
+		ds.rekeyPend.zeroize()
 	}
 	ds.rekeyPend = p
 	if ds.rekeyPendTimer != nil {
@@ -226,7 +235,7 @@ func (ds *datagramSession) expirePendingRekey(p *pendingRekeyInit) {
 	ds.rekeyPendMu.Lock()
 	defer ds.rekeyPendMu.Unlock()
 	if ds.rekeyPend == p {
-		p.kp.Zeroize()
+		p.zeroize()
 		ds.rekeyPend = nil
 	}
 }
@@ -240,7 +249,7 @@ func (ds *datagramSession) clearPendingRekey() {
 		ds.rekeyPendTimer = nil
 	}
 	if ds.rekeyPend != nil {
-		ds.rekeyPend.kp.Zeroize()
+		ds.rekeyPend.zeroize()
 		ds.rekeyPend = nil
 	}
 }
