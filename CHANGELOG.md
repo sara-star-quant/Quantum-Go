@@ -7,13 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased][]
 
+## [0.0.48][] - 2027-01-01
+
+**Theme:** Security release for datagram tunnels. Upgrade if a program can close a datagram session while it rekeys, which could crash the process. Servers that use X-Wing also do less work per handshake. Wire protocol stays 6.3.
+
+### Security
+
+- Closing a datagram session while `Rekey` was completing could clear the pending key pair during decapsulation and crash the process. Affects 0.0.37 to 0.0.47 (GHSA-8q22-jfwj-2922). On an older version, do not close a datagram session while a rekey may be running.
+
 ### Changed
 
 - X-Wing decapsulation reuses the expanded private key instead of deriving it from the seed on every call.
 
-### Fixed
+### Docs
 
-- Closing a datagram session while `Rekey` was completing could clear the pending key pair during decapsulation and crash the process.
+- `docs/formal/README.md` names protocol 6.3 and lists what the models leave out.
+
+### CI
+
+- CI fails when `go fix` has changes to make. The tree carries its current rewrites.
+- A job that loses its runner reruns twice before it fails.
 
 ## [0.0.47][] - 2026-12-27
 
@@ -1018,7 +1031,8 @@ Benchmark results (Apple Silicon M1 Pro, Go 1.26):
 - Basic tunnel API
 - Unit tests for crypto primitives
 
-[Unreleased]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.47...HEAD
+[Unreleased]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.48...HEAD
+[0.0.48]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.47...v0.0.48
 [0.0.47]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.46...v0.0.47
 [0.0.46]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.45...v0.0.46
 [0.0.45]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.44...v0.0.45

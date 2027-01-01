@@ -2,8 +2,8 @@
 
 **Status:** Interop profile, descriptive of the current implementation.
 **Wire protocol version:** 6.3
-**Describes:** release v0.0.47
-**Last updated:** 2026-12-27
+**Describes:** release v0.0.48
+**Last updated:** 2027-01-01
 
 This document specifies the Quantum-Go tunnel handshake and KEM negotiation on the wire, so that an
 independent implementation can interoperate and so the construction maps to published cryptographic
