@@ -291,6 +291,10 @@ jobs:
           upload-artifact: false
           upload-release-assets: false
 
+      - name: Check the SBOM lists only what the binaries can carry
+        run: |
+          if grep -q 'google.golang.org/grpc' sbom.spdx.json; then echo "the SBOM picked up the gRPC module; see .syft.yaml"; exit 1; fi
+
   security:
     name: Security Scan
     runs-on: ubuntu-latest
@@ -313,7 +317,7 @@ jobs:
         run: go install github.com/securego/gosec/v2/cmd/gosec@v2.22.11
 
       - name: Run Gosec Security Scanner
-        run: gosec -fmt sarif -out gosec.sarif ./...
+        run: gosec -exclude-dir=grpccreds -fmt sarif -out gosec.sarif ./... # the gRPC module job scans that one
 
       - name: Upload SARIF file
         if: always()
@@ -491,13 +495,81 @@ jobs:
           test -s notes.md
           if grep -nE '\]\((docs|pkg|cmd|scripts|internal|\.\./|\./)' notes.md; then echo "relative link left in the release notes"; exit 1; fi
 
+  # grpccreds is its own module, so "./..." in the jobs above does not reach it. No macOS: its
+  # sockets are pkg/netconn's, which Test covers there.
+  grpccreds:
+    name: gRPC module
+    runs-on: ${{ matrix.os }}
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        working-directory: grpccreds
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.26.x"
+          check-latest: true # govulncheck reports stdlib fixes
+          cache: false # the module's downloads stay out of the cache the other jobs restore
+
+      # A root dependency update also changes what this module resolves to.
+      - name: Check go.mod is current (fix with "go mod tidy" in grpccreds)
+        run: go mod tidy -diff
+
+      - name: Run tests with the race detector
+        if: matrix.os == 'ubuntu-latest'
+        run: go test ./... -race
+
+      - name: Run tests
+        if: matrix.os != 'ubuntu-latest'
+        run: go test ./...
+
+      - name: FIPS tests
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          go vet -tags fips ./...
+          go test -tags fips ./... -race
+
+      - name: Check go fix has nothing to change
+        if: matrix.os == 'ubuntu-latest'
+        run: go fix -diff ./...
+
+      - name: Run golangci-lint
+        if: matrix.os == 'ubuntu-latest'
+        uses: golangci/golangci-lint-action@7ea8a6a1a5d2fe712d3dd4b2c555144a110eb5b6 # v10.0.0
+        with:
+          args: --timeout=5m
+          working-directory: grpccreds
+
+      - name: Run govulncheck
+        if: matrix.os == 'ubuntu-latest'
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+      - name: Run Gosec
+        if: matrix.os == 'ubuntu-latest'
+        run: go run github.com/securego/gosec/v2/cmd/gosec@v2.22.11 ./...
+
+      - name: Check the library module pulls no gRPC
+        if: matrix.os == 'ubuntu-latest'
+        working-directory: .
+        run: |
+          modules=$(go list -m all)
+          if grep -i grpc <<<"$modules"; then echo "the root module now depends on gRPC"; exit 1; fi
+
   # One check that stands for the whole workflow: it fails when any job failed or was
   # cancelled and passes when the rest succeeded or were skipped. Require this one in the
   # branch rules and the jobs above can change names or shape without a ruleset edit.
   ci-ok:
     name: CI result
     if: always()
-    needs: [changes, test, coverage, coverage-floors, lint, vuln, fips, fips-coverage, build, security, codeql, docker, compliance, claims]
+    needs: [changes, test, coverage, coverage-floors, lint, vuln, fips, fips-coverage, build, security, codeql, docker, compliance, claims, grpccreds]
     runs-on: ubuntu-latest
     steps:
       - name: Check every job

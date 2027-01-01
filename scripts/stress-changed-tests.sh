@@ -42,16 +42,18 @@ done
 echo "stressing with $hogs CPU burners, $count runs per test"
 
 fail=0
+# The package directory goes first: go test runs from inside it, so a package of a nested
+# module is found too.
 run() {
-  local label="$1"; shift
+  local label="$1" dir="$2"; shift 2
   echo "== $label"
-  if ! go test -timeout 25m "$@"; then fail=1; echo "FAILED: $label"; fi
+  if ! go test -C "$dir" -timeout 25m "$@" .; then fail=1; echo "FAILED: $label"; fi
 }
 
 for dir in "${!names[@]}"; do
   pattern="^(${names[$dir]%|})\$"
-  run "$dir race (${pattern})" -race -count="$count" -shuffle=on -cpu 1,4 -run "$pattern" "$dir"
-  run "$dir fips (${pattern})" -tags fips -count="$count" -shuffle=on -run "$pattern" "$dir"
+  run "$dir race (${pattern})" "$dir" -race -count="$count" -shuffle=on -cpu 1,4 -run "$pattern"
+  run "$dir fips (${pattern})" "$dir" -tags fips -count="$count" -shuffle=on -run "$pattern"
 done
 # Whole-package pass for every changed package. Some failures only show when the
 # package's tests run together (leaked goroutines, shared sockets, accumulated load),
@@ -59,7 +61,7 @@ done
 declare -A pkgs
 for dir in "${!names[@]}" "${!whole[@]}"; do pkgs["$dir"]=1; done
 for dir in "${!pkgs[@]}"; do
-  run "$dir race (whole package)" -race -count=1 -shuffle=on "$dir"
-  run "$dir fips (whole package)" -tags fips -count=1 -shuffle=on "$dir"
+  run "$dir race (whole package)" "$dir" -race -count=1 -shuffle=on
+  run "$dir fips (whole package)" "$dir" -tags fips -count=1 -shuffle=on
 done
 exit "$fail"

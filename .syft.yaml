@@ -1,0 +1,3 @@
+# The release SBOM describes the shipped binaries. grpccreds is a separate module that none of them link.
+exclude:
+  - ./grpccreds/**

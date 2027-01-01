@@ -13,6 +13,7 @@ Pre-1.0 and unaudited. This page says which parts of Quantum-Go change only with
 | `pkg/tunnel`: `Handshake`, `InitiatorHandshake`, `ResponderHandshake`, `Session` internals, `Reassembler`, the replay windows, the limiters | Internal | Exported because Go packages need it, not because they are an API. They change without notice and are candidates to move under `internal/`. |
 | `pkg/crypto`, `pkg/protocol` | Internal | Do not import them. The exceptions are the FIPS status functions described in [FIPS](FIPS.md). |
 | `pkg/netconn` | Evolving | `net.Conn` and `net.Listener` over a stream tunnel, new in this cycle. |
+| `grpccreds` (separate module) | Evolving | gRPC transport credentials, not yet tagged. |
 | `pkg/metrics` | Optional | A separate layer; the Prometheus output names are settled, the Go API is evolving. |
 | `cmd/quantum-tunnel` flags | Evolving | `forward` flags are new in v0.0.26. |
 

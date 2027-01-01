@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `tunnel.Client` and `tunnel.NewServer` run a handshake over a connection the caller already holds. The server applies the listener's rate limits, handshake cap and `Authorize` hook.
+- The `grpccreds` module, `github.com/sara-star-quant/quantum-go/grpccreds`, gives gRPC transport credentials that run over the tunnel. It has its own `go.mod`, so the library takes on no gRPC dependency. It has no tag yet.
 
 ### Fixed
 
