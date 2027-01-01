@@ -18,6 +18,7 @@ import (
 	"google.golang.org/grpc/status"
 
 	"github.com/sara-star-quant/quantum-go/grpccreds"
+	"github.com/sara-star-quant/quantum-go/pkg/chkem"
 	"github.com/sara-star-quant/quantum-go/pkg/tunnel"
 )
 
@@ -149,6 +150,65 @@ func TestTokenStaysOffAnUnauthenticatedChannel(t *testing.T) {
 	case <-seen:
 		t.Fatal("the call reached the server")
 	default:
+	}
+}
+
+// A server reports protection only for what its handshake proved: a static key alone admits
+// callers who proved nothing, unless it requires them to have pinned it.
+func TestServerLevelFollowsWhatTheCallerProved(t *testing.T) {
+	key, _, err := chkem.GenerateStaticKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+	unpinned := tunnel.DefaultTransportConfig()
+	unpinned.AllowUnauthenticated = true
+	pinned := tunnel.DefaultTransportConfig()
+	pinned.PinnedServerKey = key.PublicKey()
+	for _, c := range []struct {
+		name    string
+		require bool
+		client  tunnel.TransportConfig
+		want    string
+	}{
+		{"anonymous caller", false, unpinned, "NoSecurity"},
+		{"pin optional", false, pinned, "NoSecurity"},
+		{"pin required", true, pinned, "PrivacyAndIntegrity"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			cfg := tunnel.DefaultTransportConfig()
+			cfg.StaticKeyPair, cfg.RequireStaticAuth = key, c.require
+			address, _, seen := serve(t, cfg)
+			_, client := dial(t, address, c.client)
+			if err := check(client); err != nil {
+				t.Fatal(err)
+			}
+			if got := (<-seen).SecurityLevel.String(); got != c.want {
+				t.Fatalf("level %s, want %s", got, c.want)
+			}
+		})
+	}
+}
+
+// A client that holds a key or a pin never settles for a server that cannot prove it, even
+// with AllowUnauthenticated set.
+func TestClientProofIsNotOptional(t *testing.T) {
+	key, _, err := chkem.GenerateStaticKeyPair()
+	if err != nil {
+		t.Fatal(err)
+	}
+	open := tunnel.DefaultTransportConfig()
+	open.AllowUnauthenticated = true
+	address, _, seen := serve(t, open)
+	withKey, withPin := pskConfig(), open
+	withKey.AllowUnauthenticated, withPin.PinnedServerKey = true, key.PublicKey()
+	for name, cfg := range map[string]tunnel.TransportConfig{"pre-shared key": withKey, "pinned key": withPin} {
+		_, client := dial(t, address, cfg)
+		if err := check(client); status.Code(err) != codes.Unavailable {
+			t.Fatalf("%s: got %v", name, err)
+		}
+	}
+	if len(seen) != 0 {
+		t.Fatal("a call reached the server")
 	}
 }
 

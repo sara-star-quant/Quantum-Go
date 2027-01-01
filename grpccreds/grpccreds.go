@@ -24,13 +24,20 @@ import (
 	"github.com/sara-star-quant/quantum-go/pkg/tunnel"
 )
 
-const protocolName = "quantum-go"
+const (
+	protocolName = "quantum-go"
+	// The sizes tunnel takes for a PSK and its identity.
+	pskSize         = 32
+	maxIdentitySize = 255
+)
 
 // AuthInfo describes an established channel.
 //
-// SecurityLevel is PrivacyAndIntegrity when the tunnel authenticated the other side, and
-// NoSecurity when AllowUnauthenticated let it go unproven. gRPC then refuses to send
-// per-call credentials that require a secure transport.
+// On a client, SecurityLevel is PrivacyAndIntegrity when the server proved a PSK or the pinned
+// key, and NoSecurity otherwise, so gRPC refuses to send per-call credentials that require a
+// secure transport. On a server it is PrivacyAndIntegrity when the caller proved a PSK or
+// RequireStaticAuth made it use the server's key. The level never says who called: read
+// Peer.Identity for that.
 type AuthInfo struct {
 	credentials.CommonAuthInfo
 	// Peer is what the tunnel learned about the other side. Only a server learns an identity.
@@ -52,6 +59,10 @@ func NewClient(config tunnel.TransportConfig) (credentials.TransportCredentials,
 	if config.PSK == nil && config.PinnedServerKey == nil && !config.AllowUnauthenticated {
 		return nil, tunnel.ErrAuthenticationRequired
 	}
+	// The rule tunnel applies at the handshake, so a key that can never work fails here.
+	if (config.PSK != nil || config.PSKIdentity != nil) && (len(config.PSK) != pskSize || len(config.PSKIdentity) == 0 || len(config.PSKIdentity) > maxIdentitySize) {
+		return nil, tunnel.ErrInvalidPSK
+	}
 	if err := config.Validate(); err != nil {
 		return nil, err
 	}
@@ -61,8 +72,8 @@ func NewClient(config tunnel.TransportConfig) (credentials.TransportCredentials,
 // NewServer returns credentials for grpc.Creds, with the checks and limits of tunnel.NewServer.
 // The limits count across every server these credentials serve.
 //
-// HandshakeTimeout covers the tunnel handshake and the HTTP/2 setup that follows it. It takes
-// the place of grpc.ConnectionTimeout.
+// HandshakeTimeout bounds the tunnel handshake, then again the HTTP/2 setup that follows it. It
+// takes the place of grpc.ConnectionTimeout.
 func NewServer(config tunnel.TransportConfig) (credentials.TransportCredentials, error) {
 	server, err := tunnel.NewServer(config)
 	if err != nil {
@@ -81,7 +92,7 @@ func (c *creds) ClientHandshake(ctx context.Context, _ string, raw net.Conn) (ne
 		return nil, nil, err
 	}
 	proven := c.config.PSK != nil || c.config.PinnedServerKey != nil
-	return netconn.Wrap(t), authInfo(t, proven), nil
+	return newLazyConn(t), authInfo(t, proven), nil
 }
 
 func (c *creds) ServerHandshake(raw net.Conn) (net.Conn, credentials.AuthInfo, error) {
@@ -89,7 +100,6 @@ func (c *creds) ServerHandshake(raw net.Conn) (net.Conn, credentials.AuthInfo, e
 		_ = raw.Close()
 		return nil, nil, errors.New("grpccreds: client credentials used by a server")
 	}
-	start := time.Now()
 	t, err := c.server.Handshake(raw)
 	if err != nil {
 		return nil, nil, err
@@ -98,9 +108,9 @@ func (c *creds) ServerHandshake(raw net.Conn) (net.Conn, credentials.AuthInfo, e
 	// one a peer could finish the handshake and hold the connection by sending nothing. gRPC
 	// clears this once the setup is done.
 	if c.config.HandshakeTimeout > 0 {
-		_ = raw.SetDeadline(start.Add(c.config.HandshakeTimeout))
+		_ = raw.SetDeadline(time.Now().Add(c.config.HandshakeTimeout))
 	}
-	proven := !c.config.AllowUnauthenticated || t.Peer().Identity != nil
+	proven := t.Peer().Identity != nil || c.config.RequireStaticAuth
 	return netconn.Wrap(t), authInfo(t, proven), nil
 }
 
