@@ -101,7 +101,7 @@ up pq-server
 
 # Control: the same forwarder as an ordinary container is stopped along with the service.
 k get deploy pq-server -o json |
-  jq '.spec.template.spec |= (.containers += [.initContainers[0] | del(.restartPolicy)] | del(.initContainers))' |
+  jq 'del(.metadata.resourceVersion) | .spec.template.spec |= (.containers += [.initContainers[0] | del(.restartPolicy)] | del(.initContainers))' |
   k replace -f - >/dev/null
 up pq-server
 download_across_delete
