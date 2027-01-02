@@ -13,8 +13,10 @@ spec:
     spec:
       # Longer than the app's own shutdown plus --drain-timeout.
       terminationGracePeriodSeconds: 60
+      automountServiceAccountToken: false
       securityContext:
         fsGroup: 1000 # the image runs as uid 1000
+        seccompProfile: { type: RuntimeDefault }
       initContainers:
         # A native sidecar (Kubernetes 1.29 and later): it is ready before the app starts and
         # stops after the app has stopped.
@@ -30,6 +32,7 @@ spec:
           startupProbe:
             httpGet: { path: /readyz, port: 9100 }
             periodSeconds: 1
+            failureThreshold: 30
           readinessProbe:
             httpGet: { path: /readyz, port: 9100 }
           livenessProbe:

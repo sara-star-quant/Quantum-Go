@@ -98,7 +98,7 @@ kubectl apply -f examples/k8s/server.yaml -f examples/k8s/client.yaml
 
 - **Key file mode.** `defaultMode: 0440` with `fsGroup: 1000`. The Secret default, 0644, is refused because others can read it.
 - **Probes.** The kubelet cannot reach loopback, so `--metrics-addr` takes the pod address from the downward API. That port is then reachable inside the cluster: restrict it with a NetworkPolicy. An IPv6 pod address needs brackets.
-- **Start and stop order.** The sidecar is ready before the application starts and stops after it. Keep `terminationGracePeriodSeconds` above the application's own shutdown time plus `--drain-timeout`.
+- **Start and stop order.** The sidecar is ready before the application starts and stops after it. Keep `terminationGracePeriodSeconds` above the application's own shutdown time plus `--drain-timeout`. The application has to finish its own requests on shutdown: once it has exited, the forwarder has nothing left to answer them with. CI deletes the server pod during a download with the drain set to 0 to check the order.
 - **Rotating the key.** Updating the Secret alone changes nothing: the image has no shell to send SIGHUP. Run `kubectl rollout restart` on both sides. To avoid refused clients, follow the two-identity steps under [Rotating keys](#rotating-keys) with a restart in place of each reload.
 - **Per-address limit.** `--max-conns-per-ip` counts the address the server sees. If a load balancer or NAT puts many clients behind one address, raise it.
 
