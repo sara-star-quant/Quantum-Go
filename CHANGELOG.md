@@ -7,18 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased][]
 
-### Docs
+## [0.0.49][] - 2027-01-02
 
-- `examples/k8s` runs forward mode as a Kubernetes sidecar, and CI tests it in a `kind` cluster. `docs/usage/FORWARD.md` covers probes, key rotation and shutdown there.
-
-### Added
-
-- `tunnel.Client` and `tunnel.NewServer` run a handshake over a connection the caller already holds. The server applies the listener's rate limits, handshake cap and `Authorize` hook.
-- The `grpccreds` module, `github.com/sara-star-quant/quantum-go/grpccreds`, gives gRPC transport credentials that run over the tunnel. It has its own `go.mod`, so the library takes on no gRPC dependency. It has no tag yet.
+**Theme:** gRPC services can run over the tunnel, and code that dials its own connections can too. Forward mode now has a Kubernetes sidecar example tested in a cluster. A blocked `Receive` also returns at once on `Close`. Nothing needs to change on upgrade. Wire protocol stays 6.3.
 
 ### Fixed
 
 - `Close` on a stream tunnel wakes a `Receive` that has not reached the socket yet. Before, that call could stay blocked for up to 30 seconds while the closed socket waited for its peer.
+
+### Added
+
+- `tunnel.Client` and `tunnel.NewServer` run a handshake over a connection the caller already holds. The server applies the listener's rate limits, handshake cap and `Authorize` hook.
+- The `grpccreds` module, `github.com/sara-star-quant/quantum-go/grpccreds`, gives gRPC transport credentials that run over the tunnel. It has its own `go.mod`, so the library takes on no gRPC dependency. It is tagged separately, starting at `grpccreds/v0.1.0`.
+
+### Docs
+
+- `examples/k8s` runs forward mode as a Kubernetes sidecar, and CI tests it in a `kind` cluster. `docs/usage/FORWARD.md` covers probes, key rotation and shutdown there.
 
 ## [0.0.48][] - 2027-01-01
 
@@ -1044,7 +1048,8 @@ Benchmark results (Apple Silicon M1 Pro, Go 1.26):
 - Basic tunnel API
 - Unit tests for crypto primitives
 
-[Unreleased]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.48...HEAD
+[Unreleased]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.49...HEAD
+[0.0.49]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.48...v0.0.49
 [0.0.48]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.47...v0.0.48
 [0.0.47]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.46...v0.0.47
 [0.0.46]: https://github.com/sara-star-quant/quantum-go/compare/v0.0.45...v0.0.46

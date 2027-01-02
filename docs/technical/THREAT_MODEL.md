@@ -2,7 +2,7 @@
 
 This is a self-authored threat model, informed by the NIST SP 800-30 risk methodology. It is NOT an independent third-party security audit; a third-party audit is tracked separately on the roadmap. Risk ratings reflect the authors' analysis of the design as of the dates noted.
 
-**Last Updated:** 2027-01-01 (release v0.0.48, wire protocol 6.3)
+**Last Updated:** 2027-01-02 (release v0.0.49, wire protocol 6.3)
 
 Revised after two independent code reads before v0.0.36. T12 to T15 are new (half-open slot exhaustion from one valid address, forgery attempts against one AEAD key, the static pinned-key accept or reject signal, rekey failure and desync); T8 and the protocol vulnerabilities in 5.3 were updated, and 5.3 now lists what the reads found, fixed or open. The scores for T1 to T5 are unchanged from the January assessment. Section 6 is a table of every threat before and after mitigation, replacing the two grids that predated the November revision. Each security claim this document relies on is in the [claims register](CLAIMS.md) with its status and evidence.
 
@@ -364,7 +364,7 @@ Keys rotate by a rekey that the initiator starts before a key reaches its wear l
 | T9 (Downgrade)          | Offered suites bound into the Finished transcript; HelloRetryRequest synthetic transcript hash; offer list enforced on both sides, including the FIPS filter     | High, tested; not separately modeled                                                                |
 | T10 (Fingerprinting)    | Optional fixed-size handshake padding                                                                                                                            | Low                                                                                                 |
 | T12 (One valid address) | Global half-open ceiling; load-gated cookie; optional per-address cap (WithMaxHalfOpenPerIP, IPv6 per /64), default off                                          | Medium with the cap set; none while it is off (the ceiling bounds memory, not availability)         |
-| T13 (Forgery attempts)  | Datagram session closes after 2^36 (ChaCha20-Poly1305) or 2^52 (AES-GCM) failed authentications; the stream closes on the first failed record (unreleased); usage limits tested | High                                                                                                |
+| T13 (Forgery attempts)  | Datagram session closes after 2^36 (ChaCha20-Poly1305) or 2^52 (AES-GCM) failed authentications; the stream closes on the first failed record (since v0.0.38); usage limits tested | High                                                                                                |
 | T14 (Static-key signal) | Implicit rejection; the full ciphertext compared by the standard library and circl, tested at every byte; rate limits bound attempts                             | Medium; the model is open                                                                           |
 | T15 (Rekey failure)     | A failed stream rekey closes the session; within one datagram rekey attempt the same init is retransmitted until a response arrives                              | Medium; the datagram lost-response case is fixed in 0.0.37                                          |
 | T11 (External suite)    | Explicit registration, ids from `0x8000`, a cap of 16, the shared `suitetest` conformance battery                                                                | Low against a malicious suite, Medium against an accidentally defective one                         |
@@ -448,5 +448,5 @@ Keys rotate by a rekey that the initiator starts before a key reaches its wear l
 
 ## Appendix B: Document Control
 
-**Last Updated:** 2027-01-01 (v0.0.48)
+**Last Updated:** 2027-01-02 (v0.0.49)
 

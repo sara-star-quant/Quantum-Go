@@ -9,8 +9,9 @@ import (
 )
 
 // Client runs the initiator handshake over conn and returns the tunnel on it, like
-// DialWithConfig without the dial. It ends when ctx does or after HandshakeTimeout, which
-// replaces any deadline already set on conn. It closes conn on failure.
+// DialWithConfig without the dial. It ends when ctx does or after HandshakeTimeout. A
+// nonzero HandshakeTimeout replaces any deadline on conn; with zero, that deadline stays on the
+// tunnel. It closes conn on failure.
 func Client(ctx context.Context, conn net.Conn, config TransportConfig) (*Tunnel, error) {
 	session, err := initiatorSession(config)
 	if err != nil {
@@ -45,8 +46,8 @@ func NewServer(config TransportConfig) (*Server, error) {
 }
 
 // Handshake runs the responder handshake over conn and returns the tunnel on it. It closes
-// conn on failure, and at once when MaxPendingHandshakes are already running. HandshakeTimeout
-// replaces any deadline already set on conn.
+// conn on failure, and at once when MaxPendingHandshakes are already running. A nonzero
+// HandshakeTimeout replaces any deadline on conn; with zero, that deadline stays on the tunnel.
 func (s *Server) Handshake(conn net.Conn) (*Tunnel, error) {
 	if !s.l.admit(conn) {
 		return nil, newRateLimitError("too many handshakes in flight")
