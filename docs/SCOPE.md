@@ -40,7 +40,7 @@ Read this table before describing what Quantum-Go can or cannot do. "Shipped" na
 | Two-host and cloud benchmarking (`bench`, `scripts/cloud-bench.sh`) | shipped, v0.0.24 |
 | Session resumption | removed in v0.0.26 ([#146](https://github.com/sara-star-quant/Quantum-Go/issues/146)): it never sped anything up; every connection does a full handshake |
 | `net.Conn` and `net.Listener` adapter (`pkg/netconn`) for `net/http` and other stream code | shipped in v0.0.47 |
-| gRPC transport credential and example (`grpccreds`, a separate module) | available on `main`, not yet tagged ([#219](https://github.com/sara-star-quant/Quantum-Go/issues/219)) |
+| gRPC transport credential and example (`grpccreds`, a separate module) | shipped in `grpccreds/v0.1.0` ([#219](https://github.com/sara-star-quant/Quantum-Go/issues/219)) |
 | Forward mode that protects any TCP service without code changes | shipped in v0.0.26 ([#220](https://github.com/sara-star-quant/Quantum-Go/issues/220)); see [forward mode](usage/FORWARD.md) |
 | UDP forwarding (QUIC, HTTP/3, CoAP) | not planned: low impact, TLS already covers QUIC |
 | Traffic profiles and workload labels | planned ([#222](https://github.com/sara-star-quant/Quantum-Go/issues/222)) |

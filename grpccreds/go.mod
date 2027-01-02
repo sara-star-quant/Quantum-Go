@@ -3,7 +3,7 @@ module github.com/sara-star-quant/quantum-go/grpccreds
 go 1.26.9
 
 require (
-	github.com/sara-star-quant/quantum-go v0.0.49-0.20270101205043-5a0431e9589e
+	github.com/sara-star-quant/quantum-go v0.0.49
 	google.golang.org/grpc v1.86.0
 )
 
